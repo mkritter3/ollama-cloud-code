@@ -36,9 +36,16 @@ def translate_request(anthropic_req: MessagesRequest) -> ChatCompletionRequest:
 
     # Add system message if present
     if anthropic_req.system:
+        # System can be a string or list of TextContent blocks (with cache_control)
+        if isinstance(anthropic_req.system, str):
+            system_content = anthropic_req.system
+        else:
+            # Extract text from TextContent blocks, ignoring cache_control
+            system_content = " ".join(block.text for block in anthropic_req.system)
+
         messages.append(ChatMessage(
             role="system",
-            content=anthropic_req.system
+            content=system_content
         ))
 
     # Translate conversation messages

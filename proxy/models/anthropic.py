@@ -22,10 +22,16 @@ class Tool(BaseModel):
     input_schema: ToolInputSchema
 
 
+class CacheControl(BaseModel):
+    """Cache control for prompt caching"""
+    type: Literal["ephemeral"] = "ephemeral"
+
+
 class TextContent(BaseModel):
     """Text content block"""
     type: Literal["text"] = "text"
     text: str
+    cache_control: Optional[CacheControl] = None
 
 
 class ImageSource(BaseModel):
@@ -77,7 +83,7 @@ class MessagesRequest(BaseModel):
     model: str
     messages: list[Message]
     max_tokens: int = 4096
-    system: Optional[str] = None
+    system: Optional[Union[str, list[TextContent]]] = None
     temperature: Optional[float] = None
     top_p: Optional[float] = None
     top_k: Optional[int] = None
