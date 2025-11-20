@@ -132,7 +132,7 @@ class OllamaCloudClient:
             OllamaCloudTimeoutError: Request timed out
             OllamaCloudError: Other API errors
         """
-        url = f"{self.base_url}/v1/chat/completions"
+        url = f"{self.base_url}/chat/completions"
         headers = self._build_headers()
 
         # Ensure streaming is disabled for non-streaming endpoint
@@ -214,7 +214,7 @@ class OllamaCloudClient:
             OllamaCloudTimeoutError: Request timed out
             OllamaCloudError: Other API errors
         """
-        url = f"{self.base_url}/v1/chat/completions"
+        url = f"{self.base_url}/chat/completions"
         headers = self._build_headers()
 
         # Ensure streaming is enabled

@@ -7,7 +7,7 @@ class Settings(BaseSettings):
 
     # Ollama Cloud API
     OLLAMA_API_KEY: str
-    OLLAMA_BASE_URL: str = "https://ollama.com"
+    OLLAMA_BASE_URL: str = "https://ollama.com/v1"
 
     # Server settings
     REQUEST_TIMEOUT: float = 120.0
