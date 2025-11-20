@@ -77,21 +77,39 @@ async def handle_messages_request(
             except (ValueError, IndexError):
                 pass
 
-        # Handle specific error patterns
+        # Handle specific error patterns with Anthropic error format
         if "rate limit" in error_str.lower() or "429" in error_str:
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail=str(e)
+                detail={
+                    "type": "error",
+                    "error": {
+                        "type": "rate_limit_error",
+                        "message": str(e)
+                    }
+                }
             )
         elif "timeout" in error_str.lower() or "504" in error_str:
             raise HTTPException(
                 status_code=status.HTTP_504_GATEWAY_TIMEOUT,
-                detail=str(e)
+                detail={
+                    "type": "error",
+                    "error": {
+                        "type": "timeout_error",
+                        "message": str(e)
+                    }
+                }
             )
         else:
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
-                detail=f"Ollama Cloud error: {e}"
+                detail={
+                    "type": "error",
+                    "error": {
+                        "type": "api_error",
+                        "message": f"Ollama Cloud error: {e}"
+                    }
+                }
             )
 
     except ValueError as e:
@@ -99,7 +117,13 @@ async def handle_messages_request(
         logger.error(f"Translation error: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Invalid request format: {e}"
+            detail={
+                "type": "error",
+                "error": {
+                    "type": "invalid_request_error",
+                    "message": f"Invalid request format: {e}"
+                }
+            }
         )
 
     except Exception as e:
@@ -107,7 +131,13 @@ async def handle_messages_request(
         logger.error(f"Unexpected error: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal server error"
+            detail={
+                "type": "error",
+                "error": {
+                    "type": "api_error",
+                    "message": "Internal server error"
+                }
+            }
         )
 
 
@@ -180,10 +210,11 @@ async def _handle_streaming(
 
         except OllamaCloudError as e:
             logger.error(f"Streaming error: {e}")
-            # Send error event in SSE format
+            # Send error event in SSE format with Anthropic error structure
+            error_str = str(e).replace('"', '\\"')  # Escape quotes for JSON
             error_event = (
                 f"event: error\n"
-                f"data: {{\"error\": {{\"type\": \"api_error\", \"message\": \"{str(e)}\"}}}}\n\n"
+                f'data: {{"type": "error", "error": {{"type": "api_error", "message": "{error_str}"}}}}\n\n'
             )
             yield error_event
 
@@ -191,7 +222,7 @@ async def _handle_streaming(
             logger.error(f"Unexpected streaming error: {e}", exc_info=True)
             error_event = (
                 f"event: error\n"
-                f"data: {{\"error\": {{\"type\": \"internal_error\", \"message\": \"Internal server error\"}}}}\n\n"
+                f'data: {{"type": "error", "error": {{"type": "api_error", "message": "Internal server error"}}}}\n\n'
             )
             yield error_event
 
