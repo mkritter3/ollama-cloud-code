@@ -72,8 +72,19 @@ class OllamaCloudClient:
         self.max_retries = max_retries
 
         # Initialize httpx client with connection pooling
+        # Timeout strategy:
+        # - connect: 10s to establish connection
+        # - read: 60s between chunks (inactivity timeout)
+        # - write: 10s to send request
+        # - pool: 5s to get connection from pool
+        # Note: No total timeout for streaming (can run as long as actively sending data)
         self.client = httpx.AsyncClient(
-            timeout=httpx.Timeout(self.timeout),
+            timeout=httpx.Timeout(
+                connect=10.0,
+                read=60.0,  # Timeout if no data received for 60s
+                write=10.0,
+                pool=5.0,
+            ),
             limits=httpx.Limits(
                 max_connections=100,
                 max_keepalive_connections=20,
