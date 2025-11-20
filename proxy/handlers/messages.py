@@ -1,0 +1,189 @@
+"""Handler for /v1/messages endpoint (Anthropic Messages API)"""
+import logging
+from typing import Union, AsyncIterator
+from fastapi import HTTPException, status
+from fastapi.responses import StreamingResponse
+
+from proxy.models.anthropic import MessagesRequest, MessagesResponse
+from proxy.clients.ollama import OllamaCloudClient, OllamaCloudError
+from proxy.translation.request import translate_request
+from proxy.translation.response import translate_response
+from proxy.translation.streaming import translate_stream
+
+logger = logging.getLogger(__name__)
+
+
+async def handle_messages_request(
+    request: MessagesRequest,
+    ollama_client: OllamaCloudClient,
+) -> Union[MessagesResponse, StreamingResponse]:
+    """Handle Anthropic Messages API request (streaming or non-streaming)
+
+    Flow:
+    1. Validate Anthropic request (already done by Pydantic)
+    2. Translate Anthropic → OpenAI format
+    3. Call Ollama Cloud API (streaming or non-streaming)
+    4. Translate OpenAI → Anthropic format
+    5. Return response
+
+    Args:
+        request: Validated Anthropic MessagesRequest
+        ollama_client: Initialized Ollama Cloud HTTP client
+
+    Returns:
+        MessagesResponse (non-streaming) or StreamingResponse (streaming)
+
+    Raises:
+        HTTPException: On validation, translation, or API errors
+    """
+    logger.info(
+        "Handling messages request",
+        extra={
+            "model": request.model,
+            "messages_count": len(request.messages),
+            "has_system": bool(request.system),
+            "has_tools": bool(request.tools),
+            "stream": request.stream,
+        }
+    )
+
+    try:
+        # Step 1: Translate Anthropic → OpenAI
+        logger.debug("Translating Anthropic request to OpenAI format")
+        openai_request = translate_request(request)
+
+        # Step 2: Handle streaming vs non-streaming
+        if request.stream:
+            return await _handle_streaming(request, openai_request, ollama_client)
+        else:
+            return await _handle_non_streaming(openai_request, ollama_client)
+
+    except OllamaCloudError as e:
+        # Map Ollama Cloud errors to appropriate HTTP status codes
+        logger.error(f"Ollama Cloud API error: {e}")
+
+        if "rate limit" in str(e).lower():
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=str(e)
+            )
+        elif "timeout" in str(e).lower():
+            raise HTTPException(
+                status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+                detail=str(e)
+            )
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=f"Ollama Cloud error: {e}"
+            )
+
+    except ValueError as e:
+        # Translation or validation errors
+        logger.error(f"Translation error: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid request format: {e}"
+        )
+
+    except Exception as e:
+        # Unexpected errors
+        logger.error(f"Unexpected error: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Internal server error"
+        )
+
+
+async def _handle_non_streaming(
+    openai_request,
+    ollama_client: OllamaCloudClient,
+) -> MessagesResponse:
+    """Handle non-streaming request"""
+    # Call Ollama Cloud
+    logger.debug(
+        "Calling Ollama Cloud API (non-streaming)",
+        extra={
+            "model": openai_request.model,
+            "messages_count": len(openai_request.messages),
+        }
+    )
+    openai_response = await ollama_client.create_chat_completion(openai_request)
+
+    # Translate OpenAI → Anthropic
+    logger.debug("Translating OpenAI response to Anthropic format")
+    anthropic_response = translate_response(openai_response)
+
+    logger.info(
+        "Successfully completed non-streaming request",
+        extra={
+            "stop_reason": anthropic_response.stop_reason,
+            "input_tokens": anthropic_response.usage.input_tokens,
+            "output_tokens": anthropic_response.usage.output_tokens,
+        }
+    )
+
+    return anthropic_response
+
+
+async def _handle_streaming(
+    anthropic_request: MessagesRequest,
+    openai_request,
+    ollama_client: OllamaCloudClient,
+) -> StreamingResponse:
+    """Handle streaming request
+
+    Args:
+        anthropic_request: Original Anthropic request
+        openai_request: Translated OpenAI request
+        ollama_client: Ollama Cloud HTTP client
+
+    Returns:
+        StreamingResponse with SSE format
+    """
+    logger.debug(
+        "Calling Ollama Cloud API (streaming)",
+        extra={
+            "model": openai_request.model,
+            "messages_count": len(openai_request.messages),
+        }
+    )
+
+    async def event_generator() -> AsyncIterator[str]:
+        """Generate SSE events from streaming response"""
+        try:
+            # Get OpenAI streaming chunks
+            openai_stream = ollama_client.create_chat_completion_stream(openai_request)
+
+            # Translate to Anthropic SSE events
+            async for sse_event in translate_stream(openai_stream, anthropic_request.model):
+                yield sse_event
+
+            logger.info("Successfully completed streaming request")
+
+        except OllamaCloudError as e:
+            logger.error(f"Streaming error: {e}")
+            # Send error event in SSE format
+            error_event = (
+                f"event: error\n"
+                f"data: {{\"error\": {{\"type\": \"api_error\", \"message\": \"{str(e)}\"}}}}\n\n"
+            )
+            yield error_event
+
+        except Exception as e:
+            logger.error(f"Unexpected streaming error: {e}", exc_info=True)
+            error_event = (
+                f"event: error\n"
+                f"data: {{\"error\": {{\"type\": \"internal_error\", \"message\": \"Internal server error\"}}}}\n\n"
+            )
+            yield error_event
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",  # Disable buffering in nginx
+        }
+    )

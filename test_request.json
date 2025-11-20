@@ -1,0 +1,10 @@
+{
+  "model": "openai/kimi-k2:1t-cloud",
+  "messages": [
+    {
+      "role": "user",
+      "content": "What is 2+2?"
+    }
+  ],
+  "max_tokens": 100
+}

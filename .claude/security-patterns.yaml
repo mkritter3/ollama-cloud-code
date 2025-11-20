@@ -1,0 +1,79 @@
+# Security Patterns Configuration
+# This file contains patterns for secret detection
+# Separated from hook code to prevent self-detection issues
+
+patterns:
+  # Private keys
+  - regex: "-----BEGIN (?:RSA |EC )?PRIVATE KEY-----"
+    description: "Private key block"
+    severity: critical
+
+  - regex: "-----BEGIN OPENSSH PRIVATE KEY-----"
+    description: "SSH private key"
+    severity: critical
+
+  # API keys and tokens
+  - regex: "sk-[a-zA-Z0-9]{48}"
+    description: "OpenAI API key"
+    severity: critical
+
+  - regex: "ghp_[a-zA-Z0-9]{36}"
+    description: "GitHub personal access token"
+    severity: critical
+
+  - regex: "ghs_[a-zA-Z0-9]{36}"
+    description: "GitHub server token"
+    severity: critical
+
+  - regex: "AKIA[0-9A-Z]{16}"
+    description: "AWS access key ID"
+    severity: critical
+
+  - regex: "AIza[0-9A-Za-z\\-_]{35}"
+    description: "Google API key"
+    severity: high
+
+  # Assignment patterns (only in actual code context)
+  - regex: "\\b(API_KEY|SECRET_KEY|PRIVATE_KEY)\\s*=\\s*['\"][^'\"]+['\"]"
+    description: "Hard-coded secret assignment"
+    severity: high
+    context: code_only
+
+  - regex: "\\bpassword\\s*=\\s*['\"][^'\"]+['\"]"
+    description: "Hard-coded password"
+    severity: high
+    context: code_only
+
+# File exclusions
+exclusions:
+  # Never scan these paths
+  absolute:
+    - ".claude/hooks/"
+    - ".git/hooks/"
+    - ".claude/security-patterns.yaml"
+
+  # Skip these patterns in specific file types
+  contextual:
+    - pattern: "*.md"
+      reason: "Documentation files may contain example patterns"
+    - pattern: "*.test.*"
+      reason: "Test files may contain mock secrets"
+
+# Security manifest
+manifest:
+  version: "1.0"
+  last_updated: "2024-01-15"
+  purpose: "Prevent accidental secret commits while allowing hook maintenance"
+
+  excluded_from_scanning:
+    - path: ".claude/hooks/**"
+      reason: "Security hooks contain detection patterns for configuration"
+    - path: ".git/hooks/**"
+      reason: "Git hooks contain detection logic"
+
+  always_scan:
+    - "**/*.env*"
+    - "**/*.key"
+    - "**/*.pem"
+    - "**/credentials*"
+    - "**/secrets*"

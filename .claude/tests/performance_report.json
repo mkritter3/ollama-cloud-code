@@ -1,0 +1,67 @@
+{
+  "timestamp": "2025-09-28T21:21:30.379417",
+  "tests": {
+    "hook_performance": [
+      {
+        "hook": ".claude/hooks/validate-bash.py",
+        "p50": 45.17907850095071,
+        "p95": 241.85833805058792,
+        "p99": 336.3922364720929,
+        "mean": 60.53214260027744,
+        "stdev": 51.44286885237347
+      },
+      {
+        "hook": ".claude/hooks/cache-manager.py",
+        "p50": 62.789665500531555,
+        "p95": 279.8305301974324,
+        "p99": 367.24471858047764,
+        "mean": 84.84112788988568,
+        "stdev": 63.08749979203471
+      },
+      {
+        "hook": ".claude/hooks/self-heal.py",
+        "p50": 65.57308599985845,
+        "p95": 256.9896075498036,
+        "p99": 293.3722897405096,
+        "mean": 85.69058167009644,
+        "stdev": 55.80541177613911
+      },
+      {
+        "hook": ".claude/hooks/predictive-assistant.py",
+        "p50": 60.60930299827305,
+        "p95": 278.20235200124444,
+        "p99": 337.5776336002309,
+        "mean": 84.38947280013963,
+        "stdev": 65.14159102240775
+      },
+      {
+        "hook": ".claude/hooks/context-optimizer.py",
+        "p50": 71.47390999853087,
+        "p95": 274.9520178513194,
+        "p99": 483.0524865073312,
+        "mean": 95.49201111982256,
+        "stdev": 69.03269462215553
+      }
+    ],
+    "parallel_execution": {
+      "sequential_time": 1.004571333000058,
+      "parallel_time": 0.100414668002486,
+      "speedup": 10.004228993469237,
+      "efficiency": 1.0004228993469237
+    }
+  },
+  "metrics": {},
+  "failures": [
+    "Hook .claude/hooks/validate-bash.py p95 (241.85833805058792ms) exceeds baseline",
+    "Hook .claude/hooks/cache-manager.py p95 (279.8305301974324ms) exceeds baseline",
+    "Hook .claude/hooks/self-heal.py p95 (256.9896075498036ms) exceeds baseline",
+    "Hook .claude/hooks/predictive-assistant.py p95 (278.20235200124444ms) exceeds baseline",
+    "Hook .claude/hooks/context-optimizer.py p95 (274.9520178513194ms) exceeds baseline",
+    "test_cache_performance: No module named 'cache_manager'",
+    "test_memory_usage: No module named 'context_optimizer'",
+    "test_context_compression: No module named 'context_optimizer'",
+    "test_self_healing: No module named 'self_heal'",
+    "test_prediction_accuracy: No module named 'predictive_assistant'",
+    "stress_test: Can't get local object 'PerformanceTestSuite.stress_test.<locals>.<lambda>'"
+  ]
+}

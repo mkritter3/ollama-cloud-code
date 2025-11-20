@@ -1,0 +1,246 @@
+{
+  "security": {
+    "permissions": {
+      "allowedTools": ["Read", "Write", "Edit", "Bash", "WebSearch"],
+      "blockedPaths": [
+        "/etc/*",
+        "/System/*",
+        "C:\\Windows\\*",
+        "~/.ssh/*",
+        "*.env",
+        "**/node_modules/**"
+      ],
+      "requireApproval": ["Bash", "SystemShell"]
+    },
+    "secrets": {
+      "scanning": true,
+      "patterns": ["*.env", "*.key", "credentials.json", "*.pem"],
+      "action": "block"
+    }
+  },
+
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [{
+          "type": "command",
+          "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/validate-bash.py"
+        }]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/validate-file-write.py"
+          },
+          {
+            "type": "command",
+            "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/validate-naming.py",
+            "timeout": 2
+          },
+          {
+            "type": "command",
+            "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/detect-drift-optimized.py",
+            "timeout": 2
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/pre_tool_guard.sh"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [{
+          "type": "command",
+          "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/post-file-change.sh"
+        }]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/check-all-langs.sh"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [{
+          "type": "command",
+          "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/session-audit.sh"
+        }]
+      }
+    ]
+  },
+
+  "resilience": {
+    "retry": {
+      "maxAttempts": 5,
+      "baseDelay": 1000,
+      "maxDelay": 32000,
+      "strategy": "exponentialBackoff"
+    },
+    "circuitBreaker": {
+      "failureThreshold": 3,
+      "resetTimeout": 60000
+    },
+    "selfHealing": {
+      "enabled": true,
+      "autoFixSyntax": true,
+      "autoInstallPackages": true,
+      "autoFixFormatting": true,
+      "maxAutoFixAttempts": 3
+    }
+  },
+
+  "performance": {
+    "caching": {
+      "enabled": true,
+      "responseCache": {
+        "ttl": 3600,
+        "maxSizeMB": 100,
+        "hitRateTarget": 0.7
+      },
+      "analysisCache": {
+        "ttl": 7200,
+        "invalidateOnChange": true
+      }
+    },
+    "parallelization": {
+      "hooks": {
+        "enabled": true,
+        "maxConcurrency": 4,
+        "timeout": 5000
+      },
+      "tools": {
+        "batchOperations": true,
+        "maxBatchSize": 10
+      }
+    },
+    "optimization": {
+      "lazyLoading": true,
+      "preloadCommon": true,
+      "compressResponses": true
+    }
+  },
+
+  "intelligence": {
+    "contextManagement": {
+      "compression": {
+        "enabled": true,
+        "algorithm": "semantic",
+        "targetUtilization": 0.7,
+        "preservePriority": ["errors", "current_task", "recent_changes"]
+      },
+      "switching": {
+        "enabled": true,
+        "maxContexts": 5,
+        "autoSwitch": true,
+        "saveOnSwitch": true
+      }
+    },
+    "predictive": {
+      "enabled": true,
+      "learnPatterns": true,
+      "suggestNext": true,
+      "confidenceThreshold": 0.8,
+      "preCache": true
+    },
+    "automation": {
+      "autoComplete": {
+        "commands": true,
+        "code": true,
+        "imports": true
+      },
+      "autoGenerate": {
+        "tests": true,
+        "docs": true,
+        "types": true
+      }
+    }
+  },
+
+  "monitoring": {
+    "metrics": {
+      "enabled": true,
+      "trackUsage": true,
+      "trackPerformance": true,
+      "trackErrors": true
+    },
+    "dashboard": {
+      "enabled": true,
+      "refreshRate": 1000,
+      "showProgress": true,
+      "showMetrics": true
+    },
+    "alerts": {
+      "highTokenUsage": 0.8,
+      "slowOperations": 5000,
+      "errorRate": 0.1
+    }
+  },
+
+  "performance": {
+    "caching": {
+      "prompt": {
+        "enabled": true,
+        "ttl": 3600000,
+        "maxSize": "500MB"
+      }
+    },
+    "optimization": {
+      "asyncIO": true,
+      "connectionPooling": {
+        "enabled": true,
+        "maxConnections": 50
+      }
+    }
+  },
+  "outputStyle": "Truth-First-L9",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "afplay /System/Library/Sounds/Ping.aiff || true"
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "afplay /System/Library/Sounds/Ping.aiff || true"
+          }
+        ]
+      }
+    ]
+  },
+
+  "monitoring": {
+    "audit": {
+      "enabled": true,
+      "level": "verbose",
+      "destination": ".claude/logs/"
+    },
+    "metrics": {
+      "enabled": true,
+      "interval": 60000
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "model": "openai/kimi-k2:1t-cloud",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Count to 5"
+    }
+  ],
+  "max_tokens": 100,
+  "stream": true
+}
