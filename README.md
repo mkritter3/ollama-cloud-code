@@ -37,11 +37,25 @@ Production-ready proxy server that translates between Anthropic Messages API and
 - ✅ **Edge Cases**: Handle empty arguments, missing fields, multiple tool calls
 - ✅ **Comprehensive Testing**: 8 new tests covering all tool calling scenarios
 
-### Phase 4 (Planned)
-- ⏳ **Circuit Breakers**: Fault tolerance with failfast
-- ⏳ **Rate Limiting**: Per-model rate limits
-- ⏳ **Prometheus Metrics**: Request counts, latencies, error rates
-- ⏳ **Docker Deployment**: Production container setup
+### Phase 4 (Completed - Production Hardening)
+- ✅ **Circuit Breaker Pattern**: Fault tolerance with CLOSED → OPEN → HALF_OPEN state machine
+  - Automatic failure detection with configurable thresholds
+  - Exponential backoff with timeout-based recovery
+  - Rolling window failure tracking
+  - Health monitoring endpoint at `/health/circuit-breaker`
+- ✅ **Prometheus Metrics**: Production-grade observability
+  - Request duration histograms with percentiles
+  - Circuit breaker state gauges and transition counters
+  - Success/failure/rejection counters
+  - Token usage tracking
+  - Error rate monitoring
+  - Metrics exposed at `/metrics` endpoint
+- ✅ **Docker Deployment**: Multi-stage production containers
+  - Non-root user for security
+  - Health checks and auto-restart
+  - Optional Prometheus + Grafana stack
+  - Docker Compose orchestration
+- ℹ️ **Rate Limiting**: Not implemented - users supply their own Ollama Cloud API keys with their own rate limits
 
 ## Architecture
 
@@ -101,6 +115,110 @@ c-kimi() {
 }
 ```
 
+## Docker Deployment
+
+### Quick Start with Docker
+
+1. **Build and run with Docker Compose**:
+```bash
+# Copy environment file
+cp .env.example .env
+# Edit .env with your Ollama API key
+
+# Start proxy only
+docker-compose up -d
+
+# Or start with Prometheus + Grafana monitoring
+docker-compose --profile monitoring up -d
+```
+
+2. **Access services**:
+- Proxy API: http://localhost:8000
+- Prometheus (if enabled): http://localhost:9090
+- Grafana (if enabled): http://localhost:3000 (admin/admin)
+
+3. **Stop services**:
+```bash
+docker-compose down
+```
+
+### Manual Docker Build
+
+```bash
+# Build image
+docker build -t anthropic-openai-proxy .
+
+# Run container
+docker run -d \
+  --name anthropic-proxy \
+  -p 8000:8000 \
+  -e OLLAMA_API_KEY=your-key-here \
+  -e OLLAMA_BASE_URL=https://ollama.com \
+  anthropic-openai-proxy
+
+# View logs
+docker logs -f anthropic-proxy
+
+# Stop container
+docker stop anthropic-proxy
+docker rm anthropic-proxy
+```
+
+### Docker Compose Services
+
+The `docker-compose.yml` includes three services:
+
+1. **proxy** (always started):
+   - Main Anthropic-OpenAI proxy server
+   - Exposed on port 8000
+   - Includes health checks and auto-restart
+
+2. **prometheus** (optional - use `--profile monitoring`):
+   - Metrics collection and storage
+   - Exposed on port 9090
+   - Scrapes proxy `/metrics` endpoint every 10s
+
+3. **grafana** (optional - use `--profile monitoring`):
+   - Metrics visualization and dashboards
+   - Exposed on port 3000
+   - Pre-configured to use Prometheus as data source
+
+### Production Deployment
+
+For production deployments, consider:
+
+```bash
+# Use environment-specific compose file
+docker-compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+
+# Set production environment variables
+export ENVIRONMENT=production
+export LOG_LEVEL=WARNING
+export REQUEST_TIMEOUT=120
+
+# Enable monitoring
+docker-compose --profile monitoring up -d
+
+# Configure log aggregation (e.g., to ELK stack)
+# Configure alerting in Prometheus
+# Set up Grafana dashboards for key metrics
+```
+
+### Health Checks
+
+Docker includes automatic health checks:
+
+```bash
+# Check container health
+docker ps
+
+# View health check logs
+docker inspect --format='{{json .State.Health}}' anthropic-proxy | jq
+
+# Manual health check
+curl http://localhost:8000/health
+```
+
 ## API Endpoints
 
 ### `POST /v1/messages`
@@ -155,10 +273,62 @@ curl http://localhost:8000/health
 ```json
 {
   "status": "healthy",
-  "version": "3.0.0",
-  "phase": "3 (tool calling with validation)",
+  "version": "4.0.0",
+  "phase": "4 (production hardening)",
   "ollama_base_url": "https://ollama.com"
 }
+```
+
+### `GET /health/circuit-breaker`
+Circuit breaker health and statistics.
+
+**Example**:
+```bash
+curl http://localhost:8000/health/circuit-breaker
+```
+
+**Response**:
+```json
+{
+  "name": "ollama-cloud-api",
+  "state": "closed",
+  "is_healthy": true,
+  "stats": {
+    "total_calls": 150,
+    "successful_calls": 148,
+    "failed_calls": 2,
+    "rejected_calls": 0,
+    "failure_rate": 0.013,
+    "state_transitions": 0
+  },
+  "config": {
+    "failure_threshold": 5,
+    "success_threshold": 2,
+    "timeout": 60.0,
+    "window_size": 10
+  }
+}
+```
+
+### `GET /metrics`
+Prometheus metrics endpoint for monitoring and alerting.
+
+**Example**:
+```bash
+curl http://localhost:8000/metrics
+```
+
+**Response** (Prometheus exposition format):
+```
+# HELP http_request_duration_seconds HTTP request latency in seconds
+# TYPE http_request_duration_seconds histogram
+http_request_duration_seconds_bucket{method="POST",endpoint="/v1/messages",status_code="200",le="0.01"} 5
+http_request_duration_seconds_bucket{method="POST",endpoint="/v1/messages",status_code="200",le="0.05"} 12
+...
+# HELP circuit_breaker_state Circuit breaker state (0=closed, 1=open, 2=half_open)
+# TYPE circuit_breaker_state gauge
+circuit_breaker_state{circuit_name="ollama-cloud-api"} 0
+...
 ```
 
 ### `GET /`
@@ -209,14 +379,23 @@ anthropic-openai-proxy/
 │   ├── translation/
 │   │   ├── request.py         # Anthropic → OpenAI translation
 │   │   ├── response.py        # OpenAI → Anthropic translation
-│   │   └── streaming.py       # (Phase 2) Streaming translation
+│   │   └── streaming.py       # Streaming translation with tool validation
 │   ├── clients/
-│   │   └── ollama.py          # Ollama Cloud HTTP client
-│   └── handlers/
-│       └── messages.py        # /v1/messages endpoint handler
+│   │   └── ollama.py          # Ollama Cloud HTTP client with circuit breaker
+│   ├── handlers/
+│   │   └── messages.py        # /v1/messages endpoint handler
+│   ├── resilience/            # (Phase 4) Fault tolerance
+│   │   └── circuit_breaker.py # Circuit breaker pattern implementation
+│   └── monitoring/            # (Phase 4) Observability
+│       └── metrics.py         # Prometheus metrics collection
 ├── tests/
 │   └── unit/
-│       └── test_translation.py
+│       ├── test_translation.py      # Translation tests (14 tests)
+│       ├── test_streaming_tools.py  # Tool calling tests (8 tests)
+│       └── test_circuit_breaker.py  # Circuit breaker tests (22 tests)
+├── Dockerfile                 # Multi-stage production container
+├── docker-compose.yml         # Orchestration with optional monitoring
+├── prometheus.yml             # Prometheus configuration
 ├── requirements.txt
 ├── pytest.ini
 ├── .env.example
@@ -414,10 +593,11 @@ claude "Write a hello world program"
 
 ## Contributing
 
-Phases 1, 2 & 3 are complete! Contributions welcome for:
-- Phase 4: Production hardening (circuit breakers, rate limiting, metrics, Docker)
+All four phases are complete! Contributions welcome for:
 - Integration tests with real Ollama Cloud models
 - Performance optimizations
 - Additional streaming edge cases
+- Grafana dashboard templates for Prometheus metrics
+- Load testing and benchmarking
 
 Please open an issue before starting work on major features.
