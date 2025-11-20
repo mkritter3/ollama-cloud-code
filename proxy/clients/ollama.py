@@ -77,13 +77,14 @@ class OllamaCloudClient:
         # - read: 60s between chunks (inactivity timeout)
         # - write: 10s to send request
         # - pool: 5s to get connection from pool
-        # Note: No total timeout for streaming (can run as long as actively sending data)
+        # - total: None (no overall timeout - streams can run indefinitely if active)
         self.client = httpx.AsyncClient(
             timeout=httpx.Timeout(
                 connect=10.0,
                 read=60.0,  # Timeout if no data received for 60s
                 write=10.0,
                 pool=5.0,
+                total=None,  # Explicitly allow indefinite total time
             ),
             limits=httpx.Limits(
                 max_connections=100,
