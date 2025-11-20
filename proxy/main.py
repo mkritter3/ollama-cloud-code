@@ -148,16 +148,29 @@ async def create_message(
     return await handle_messages_request(request, client)
 
 
+@app.get("/health/circuit-breaker")
+async def circuit_breaker_health(
+    client: OllamaCloudClient = Depends(get_ollama_client),
+):
+    """Circuit breaker health status
+
+    Returns detailed circuit breaker state, statistics, and configuration.
+    Useful for monitoring and alerting.
+    """
+    return client.circuit_breaker.get_health()
+
+
 @app.get("/")
 async def root():
     """Root endpoint with API info"""
     return {
         "name": "Anthropic-OpenAI Proxy",
-        "version": "2.0.0",
-        "phase": "2 (streaming supported)",
+        "version": "3.0.0",
+        "phase": "4 (production hardening)",
         "endpoints": {
             "messages": "/v1/messages",
             "health": "/health",
+            "circuit_breaker": "/health/circuit-breaker",
         },
         "documentation": "/docs",
     }

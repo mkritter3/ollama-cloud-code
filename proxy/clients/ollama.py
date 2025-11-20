@@ -16,6 +16,11 @@ from proxy.models.openai import (
     ChatCompletionResponse,
     ChatCompletionChunk,
 )
+from proxy.resilience.circuit_breaker import (
+    CircuitBreaker,
+    CircuitBreakerConfig,
+    CircuitBreakerError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -75,6 +80,17 @@ class OllamaCloudClient:
             ),
         )
 
+        # Initialize circuit breaker for fault tolerance
+        self.circuit_breaker = CircuitBreaker(
+            name="ollama-cloud-api",
+            config=CircuitBreakerConfig(
+                failure_threshold=5,  # Open after 5 failures
+                success_threshold=2,  # Close after 2 successes in half-open
+                timeout=60.0,  # Try again after 60 seconds
+                window_size=10,  # Track last 10 requests
+            )
+        )
+
     async def __aenter__(self):
         """Async context manager entry"""
         return self
@@ -132,49 +148,54 @@ class OllamaCloudClient:
             }
         )
 
-        try:
-            response = await self.client.post(
-                url,
-                headers=headers,
-                json=request_data,
-            )
-
-            # Handle rate limiting
-            if response.status_code == 429:
-                retry_after = response.headers.get("Retry-After", "60")
-                logger.warning(f"Rate limit exceeded, retry after {retry_after}s")
-                raise OllamaCloudRateLimitError(
-                    f"Rate limit exceeded. Retry after {retry_after} seconds."
+        # Define the actual API call as an async function
+        async def _make_request():
+            try:
+                response = await self.client.post(
+                    url,
+                    headers=headers,
+                    json=request_data,
                 )
 
-            # Handle other HTTP errors
-            if response.status_code >= 400:
-                error_detail = response.text
-                logger.error(
-                    f"Ollama Cloud API error: {response.status_code}",
-                    extra={"response": error_detail}
-                )
-                raise OllamaCloudError(
-                    f"API returned {response.status_code}: {error_detail}"
-                )
+                # Handle rate limiting
+                if response.status_code == 429:
+                    retry_after = response.headers.get("Retry-After", "60")
+                    logger.warning(f"Rate limit exceeded, retry after {retry_after}s")
+                    raise OllamaCloudRateLimitError(
+                        f"Rate limit exceeded. Retry after {retry_after} seconds."
+                    )
 
-            # Parse and validate response
-            response_json = response.json()
-            return ChatCompletionResponse(**response_json)
+                # Handle other HTTP errors
+                if response.status_code >= 400:
+                    error_detail = response.text
+                    logger.error(
+                        f"Ollama Cloud API error: {response.status_code}",
+                        extra={"response": error_detail}
+                    )
+                    raise OllamaCloudError(
+                        f"API returned {response.status_code}: {error_detail}"
+                    )
 
-        except httpx.TimeoutException as e:
-            logger.error(f"Request timed out after {self.timeout}s")
-            raise OllamaCloudTimeoutError(
-                f"Request timed out after {self.timeout} seconds"
-            ) from e
+                # Parse and validate response
+                response_json = response.json()
+                return ChatCompletionResponse(**response_json)
 
-        except httpx.NetworkError as e:
-            logger.error(f"Network error: {e}")
-            raise OllamaCloudError(f"Network error: {e}") from e
+            except httpx.TimeoutException as e:
+                logger.error(f"Request timed out after {self.timeout}s")
+                raise OllamaCloudTimeoutError(
+                    f"Request timed out after {self.timeout} seconds"
+                ) from e
 
-        except Exception as e:
-            logger.error(f"Unexpected error: {e}", exc_info=True)
-            raise OllamaCloudError(f"Unexpected error: {e}") from e
+            except httpx.NetworkError as e:
+                logger.error(f"Network error: {e}")
+                raise OllamaCloudError(f"Network error: {e}") from e
+
+            except Exception as e:
+                logger.error(f"Unexpected error: {e}", exc_info=True)
+                raise OllamaCloudError(f"Unexpected error: {e}") from e
+
+        # Wrap with circuit breaker for fault tolerance
+        return await self.circuit_breaker.call_async(_make_request)
 
     async def create_chat_completion_stream(
         self,
