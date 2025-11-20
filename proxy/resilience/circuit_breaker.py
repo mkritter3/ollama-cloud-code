@@ -17,6 +17,19 @@ from collections import deque
 
 logger = logging.getLogger(__name__)
 
+# Optional metrics integration (imported lazily to avoid circular deps)
+_metrics_module = None
+
+def _get_metrics():
+    """Lazy import of metrics module"""
+    global _metrics_module
+    if _metrics_module is None:
+        try:
+            from proxy.monitoring import metrics as _metrics_module
+        except ImportError:
+            _metrics_module = False  # Mark as unavailable
+    return _metrics_module if _metrics_module is not False else None
+
 T = TypeVar('T')
 
 
@@ -150,6 +163,12 @@ class CircuitBreaker:
         # Fail fast if circuit is open
         if self.is_open:
             self.stats.rejected_calls += 1
+
+            # Record metrics
+            metrics = _get_metrics()
+            if metrics:
+                metrics.record_circuit_breaker_rejection(self.name)
+
             logger.warning(
                 f"Circuit breaker '{self.name}' is OPEN, rejecting call "
                 f"({self.stats.rejected_calls} rejected so far)"
@@ -189,6 +208,12 @@ class CircuitBreaker:
         # Fail fast if circuit is open
         if self.is_open:
             self.stats.rejected_calls += 1
+
+            # Record metrics
+            metrics = _get_metrics()
+            if metrics:
+                metrics.record_circuit_breaker_rejection(self.name)
+
             logger.warning(
                 f"Circuit breaker '{self.name}' is OPEN, rejecting async call "
                 f"({self.stats.rejected_calls} rejected so far)"
@@ -213,6 +238,11 @@ class CircuitBreaker:
         self.stats.successful_calls += 1
         self._failure_window.append(False)  # False = success
 
+        # Record metrics
+        metrics = _get_metrics()
+        if metrics:
+            metrics.record_circuit_breaker_success(self.name)
+
         if self._state == CircuitState.HALF_OPEN:
             self._half_open_successes += 1
             logger.info(
@@ -229,6 +259,11 @@ class CircuitBreaker:
         self.stats.failed_calls += 1
         self.stats.last_failure_time = time.time()
         self._failure_window.append(True)  # True = failure
+
+        # Record metrics
+        metrics = _get_metrics()
+        if metrics:
+            metrics.record_circuit_breaker_failure(self.name)
 
         if self._state == CircuitState.HALF_OPEN:
             # Any failure in half-open immediately reopens
@@ -275,6 +310,23 @@ class CircuitBreaker:
             f"Circuit breaker '{self.name}' transitioned: "
             f"{old_state.value} → {new_state.value}"
         )
+
+        # Record metrics
+        metrics = _get_metrics()
+        if metrics:
+            # Record state transition
+            metrics.record_circuit_breaker_transition(
+                self.name,
+                old_state.value,
+                new_state.value
+            )
+            # Update state gauge (0=closed, 1=open, 2=half_open)
+            state_value = {
+                CircuitState.CLOSED: 0,
+                CircuitState.OPEN: 1,
+                CircuitState.HALF_OPEN: 2,
+            }[new_state]
+            metrics.update_circuit_breaker_state(self.name, state_value)
 
     def reset(self):
         """Manually reset circuit to CLOSED state (for testing/admin)"""

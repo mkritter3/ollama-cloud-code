@@ -12,6 +12,11 @@ from proxy.config import settings
 from proxy.models.anthropic import MessagesRequest, MessagesResponse
 from proxy.clients.ollama import OllamaCloudClient
 from proxy.handlers.messages import handle_messages_request
+from proxy.monitoring.metrics import (
+    get_metrics,
+    get_content_type,
+    RequestMetrics,
+)
 
 
 # Configure logging
@@ -148,6 +153,20 @@ async def create_message(
     return await handle_messages_request(request, client)
 
 
+@app.get("/metrics")
+async def metrics():
+    """Prometheus metrics endpoint
+
+    Returns metrics in Prometheus exposition format for scraping.
+    Tracks requests, latency, errors, circuit breaker state, and more.
+    """
+    from fastapi.responses import Response
+    return Response(
+        content=get_metrics(),
+        media_type=get_content_type()
+    )
+
+
 @app.get("/health/circuit-breaker")
 async def circuit_breaker_health(
     client: OllamaCloudClient = Depends(get_ollama_client),
@@ -165,12 +184,13 @@ async def root():
     """Root endpoint with API info"""
     return {
         "name": "Anthropic-OpenAI Proxy",
-        "version": "3.0.0",
+        "version": "4.0.0",
         "phase": "4 (production hardening)",
         "endpoints": {
             "messages": "/v1/messages",
             "health": "/health",
             "circuit_breaker": "/health/circuit-breaker",
+            "metrics": "/metrics",
         },
         "documentation": "/docs",
     }
