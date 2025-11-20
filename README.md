@@ -29,9 +29,13 @@ Production-ready proxy server that translates between Anthropic Messages API and
 - ✅ **Error Handling**: SSE-formatted error events during streaming
 - ✅ **State Management**: Track content blocks and tool calls across chunks
 
-### Phase 3 (Planned)
-- ⏳ **Tool Calling**: End-to-end tool use in streaming mode
-- ⏳ **Error Recovery**: Graceful degradation for malformed tool calls
+### Phase 3 (Completed - Tool Calling)
+- ✅ **JSON Validation & Assembly**: Complete validation of tool call arguments
+- ✅ **Error Recovery**: Graceful handling of malformed JSON in tool calls
+- ✅ **Stream Buffering**: Accumulate partial JSON across multiple chunks
+- ✅ **Validation Logging**: Detailed error messages for debugging
+- ✅ **Edge Cases**: Handle empty arguments, missing fields, multiple tool calls
+- ✅ **Comprehensive Testing**: 8 new tests covering all tool calling scenarios
 
 ### Phase 4 (Planned)
 - ⏳ **Circuit Breakers**: Fault tolerance with failfast
@@ -151,8 +155,8 @@ curl http://localhost:8000/health
 ```json
 {
   "status": "healthy",
-  "version": "1.0.0",
-  "phase": "1 (non-streaming)",
+  "version": "3.0.0",
+  "phase": "3 (tool calling with validation)",
   "ollama_base_url": "https://ollama.com"
 }
 ```
@@ -410,10 +414,10 @@ claude "Write a hello world program"
 
 ## Contributing
 
-Phases 1 & 2 are complete! Contributions welcome for:
-- Phase 3: Tool calling in streaming mode (complex - requires buffering partial JSON)
-- Phase 4: Production hardening (circuit breakers, rate limiting, metrics)
-- Streaming unit tests
-- Integration tests with real Ollama models
+Phases 1, 2 & 3 are complete! Contributions welcome for:
+- Phase 4: Production hardening (circuit breakers, rate limiting, metrics, Docker)
+- Integration tests with real Ollama Cloud models
+- Performance optimizations
+- Additional streaming edge cases
 
 Please open an issue before starting work on major features.

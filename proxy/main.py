@@ -64,7 +64,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 app = FastAPI(
     title="Anthropic-OpenAI Proxy",
     description="Production-ready proxy translating Anthropic Messages API to OpenAI Chat Completions",
-    version="1.0.0",
+    version="3.0.0",
     lifespan=lifespan,
 )
 
@@ -112,8 +112,8 @@ async def health_check():
 
     return {
         "status": "healthy",
-        "version": "2.0.0",
-        "phase": "2 (streaming supported)",
+        "version": "3.0.0",
+        "phase": "3 (tool calling with validation)",
         "ollama_base_url": settings.OLLAMA_BASE_URL,
     }
 

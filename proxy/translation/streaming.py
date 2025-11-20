@@ -44,6 +44,7 @@ class StreamingState:
     - Anthropic requires explicit content_block_start before first delta
     - Need to track which content blocks have been started/stopped
     - Tool call arguments accumulate as JSON string fragments
+    - JSON validation needed when tool call completes
     """
 
     def __init__(self, model: str):
@@ -53,6 +54,7 @@ class StreamingState:
         self.text_started = False  # Has text content block been started?
         self.tool_calls_started: dict[str, bool] = {}  # tool_call_id -> started
         self.tool_call_buffers: dict[str, dict] = {}  # tool_call_id -> {name, arguments}
+        self.tool_call_indices: dict[str, int] = {}  # tool_call_id -> content_index
         self.finish_reason: Optional[str] = None
         self.input_tokens = 0
         self.output_tokens = 0
@@ -60,6 +62,33 @@ class StreamingState:
     def reset_text_block(self):
         """Reset text block state for new content"""
         self.text_started = False
+
+    def validate_tool_call_json(self, tool_id: str) -> tuple[bool, Optional[dict], Optional[str]]:
+        """Validate accumulated JSON for a tool call
+
+        Args:
+            tool_id: Tool call ID to validate
+
+        Returns:
+            Tuple of (is_valid, parsed_json, error_message)
+        """
+        if tool_id not in self.tool_call_buffers:
+            return False, None, f"Tool call {tool_id} not found in buffers"
+
+        buffer = self.tool_call_buffers[tool_id]
+        arguments = buffer.get("arguments", "")
+
+        if not arguments:
+            # Empty arguments is valid (no-param function)
+            return True, {}, None
+
+        try:
+            parsed = json.loads(arguments)
+            return True, parsed, None
+        except json.JSONDecodeError as e:
+            error_msg = f"Invalid JSON in tool call {tool_id}: {str(e)}"
+            logger.warning(error_msg)
+            return False, None, error_msg
 
 
 async def translate_stream(
@@ -189,6 +218,7 @@ async def translate_stream(
                         ).model_dump()
                     )
                     state.tool_calls_started[tool_id] = True
+                    state.tool_call_indices[tool_id] = state.content_index
 
                 # Emit input JSON delta if we have arguments
                 if state.tool_calls_started.get(tool_id) and "arguments" in function:
@@ -208,8 +238,8 @@ async def translate_stream(
         if choice.finish_reason:
             state.finish_reason = choice.finish_reason
 
-    # Close any open content blocks
-    if state.text_started or state.tool_calls_started:
+    # Close any open content blocks and validate tool calls
+    if state.text_started:
         yield _format_sse_event(
             "content_block_stop",
             ContentBlockStopEvent(
@@ -217,6 +247,42 @@ async def translate_stream(
                 index=state.content_index
             ).model_dump()
         )
+    elif state.tool_calls_started:
+        # Validate all tool calls before closing
+        has_errors = False
+        for tool_id in state.tool_calls_started.keys():
+            is_valid, parsed_json, error_msg = state.validate_tool_call_json(tool_id)
+
+            if not is_valid:
+                # Log the error and emit error event
+                logger.error(f"Tool call validation failed: {error_msg}")
+                yield _format_sse_event(
+                    "error",
+                    {
+                        "type": "error",
+                        "error": {
+                            "type": "invalid_request_error",
+                            "message": error_msg
+                        }
+                    }
+                )
+                has_errors = True
+            else:
+                tool_name = state.tool_call_buffers[tool_id]["name"]
+                logger.info(f"Tool call {tool_id} validated successfully: {tool_name}")
+
+        # Close the last tool use block
+        yield _format_sse_event(
+            "content_block_stop",
+            ContentBlockStopEvent(
+                type="content_block_stop",
+                index=state.content_index
+            ).model_dump()
+        )
+
+        # If there were errors, adjust stop_reason
+        if has_errors:
+            state.finish_reason = "content_filter"  # Map to error state
 
     # Map finish_reason to stop_reason
     stop_reason = _map_stop_reason(state.finish_reason)
