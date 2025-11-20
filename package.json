@@ -1,0 +1,84 @@
+{
+  "name": "@anthropic-proxy/ollama-cloud",
+  "version": "4.0.0",
+  "description": "Production-ready proxy translating Anthropic Messages API to Ollama Cloud's OpenAI-compatible endpoint. Enables Claude Code to work with Ollama Cloud models (Kimi, Gemini, DeepSeek, Qwen) with full streaming and tool call support.",
+  "main": "proxy/main.py",
+  "bin": {
+    "anthropic-proxy": "./bin/anthropic-proxy"
+  },
+  "scripts": {
+    "setup": "./setup.sh",
+    "test": "pytest",
+    "start": "python -m proxy.main",
+    "dev": "python -m proxy.main"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YOUR_USERNAME/anthropic-openai-proxy.git"
+  },
+  "keywords": [
+    "anthropic",
+    "claude",
+    "claude-code",
+    "ollama",
+    "ollama-cloud",
+    "openai",
+    "api-proxy",
+    "llm",
+    "kimi",
+    "gemini",
+    "deepseek",
+    "qwen",
+    "streaming",
+    "tool-calling",
+    "function-calling",
+    "circuit-breaker",
+    "prometheus",
+    "metrics"
+  ],
+  "author": "Your Name <your.email@example.com>",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/YOUR_USERNAME/anthropic-openai-proxy/issues"
+  },
+  "homepage": "https://github.com/YOUR_USERNAME/anthropic-openai-proxy#readme",
+  "engines": {
+    "node": ">=16.0.0",
+    "python": ">=3.10.0"
+  },
+  "dependencies": {},
+  "devDependencies": {},
+  "python": {
+    "dependencies": [
+      "fastapi>=0.104.0",
+      "uvicorn[standard]>=0.24.0",
+      "httpx>=0.25.0",
+      "pydantic>=2.0.0",
+      "pydantic-settings>=2.0.0",
+      "python-dotenv>=1.0.0",
+      "tenacity>=8.2.0",
+      "prometheus-client>=0.19.0"
+    ],
+    "devDependencies": [
+      "pytest>=7.4.0",
+      "pytest-asyncio>=0.21.0",
+      "pytest-cov>=4.1.0",
+      "black>=23.7.0",
+      "ruff>=0.1.0",
+      "mypy>=1.5.0"
+    ]
+  },
+  "files": [
+    "proxy/",
+    "tests/",
+    "requirements.txt",
+    "setup.sh",
+    "shell-integration.sh",
+    ".env.example",
+    "README.md",
+    "LICENSE",
+    "Dockerfile",
+    "docker-compose.yml",
+    "prometheus.yml"
+  ]
+}

@@ -1,6 +1,56 @@
 # Anthropic-OpenAI Proxy
 
-Production-ready proxy server that translates between Anthropic Messages API and OpenAI Chat Completions API, enabling Claude Code to work seamlessly with Ollama Cloud models.
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
+[![Tests](https://img.shields.io/badge/tests-44%20passing-brightgreen.svg)](https://github.com/YOUR_USERNAME/anthropic-openai-proxy)
+
+Production-ready proxy server that translates between Anthropic Messages API and OpenAI Chat Completions API, enabling **Claude Code** to work seamlessly with **Ollama Cloud models** (Kimi, Gemini, DeepSeek, Qwen).
+
+## ⚡ Quick Start
+
+```bash
+# One-line install
+curl -fsSL https://raw.githubusercontent.com/YOUR_USERNAME/anthropic-openai-proxy/main/install.sh | bash
+
+# Add your Ollama Cloud API key to ~/.anthropic-openai-proxy/.env
+
+# Reload shell and test
+source ~/.zshrc
+c-kimi "Say hello!"
+```
+
+**That's it!** The proxy auto-starts when you use `c-kimi`, `c-gemini`, etc.
+
+## 🌟 Why This Proxy?
+
+- **✅ Streaming Tool Calls**: Works where LiteLLM fails
+- **✅ Circuit Breaker**: Automatic failover and recovery
+- **✅ Prometheus Metrics**: Production-grade observability
+- **✅ Zero-Config**: Auto-starts when needed
+- **✅ Battle-Tested**: 44 comprehensive tests, all passing
+
+## 📦 Installation
+
+### Option 1: One-Liner (Recommended)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/YOUR_USERNAME/anthropic-openai-proxy/main/install.sh | bash
+```
+
+### Option 2: Manual Clone
+
+```bash
+git clone https://github.com/YOUR_USERNAME/anthropic-openai-proxy.git ~/.anthropic-openai-proxy
+cd ~/.anthropic-openai-proxy
+./setup.sh
+```
+
+### Option 3: NPM (Coming Soon)
+
+```bash
+npm install -g @anthropic-proxy/ollama-cloud
+anthropic-proxy setup
+```
 
 ## Features
 
@@ -101,19 +151,36 @@ python -m proxy.main
 # Server runs on http://localhost:8000
 ```
 
-### Usage with Claude Code
+## 🚀 Usage
 
-Update your shell function to point to the proxy:
+After installation, these commands are available (proxy auto-starts):
 
 ```bash
-c-kimi() {
-    export ANTHROPIC_BASE_URL="http://localhost:8000"
-    export ANTHROPIC_MODEL="openai/kimi-k2:1t-cloud"
-    export ANTHROPIC_SMALL_FAST_MODEL="openai/kimi-k2:1t-cloud"
-    export ANTHROPIC_API_KEY="dummy"  # Not used, but required by Claude Code
-    claude "$@"
-}
+c-kimi "Write a Python script"           # Kimi K2 (regular, 256K context)
+c-kimi-thinking "Solve this puzzle..."   # Kimi K2 (thinking mode, 200-300 tool calls)
+c-gemini "Analyze this code"             # Gemini 3 Pro (1M context, multimodal)
+c-deepseek "Review my architecture"      # DeepSeek V3.1 (671B, thinking + non-thinking)
+c-qwen "Describe this image"             # Qwen3 Vision-Language (235B, multimodal)
 ```
+
+### Proxy Management
+
+```bash
+proxy-status    # Check if proxy is running
+proxy-logs      # View real-time logs
+proxy-restart   # Restart the proxy
+proxy-stop      # Stop the proxy
+```
+
+### Supported Models
+
+| Command | Model | Context | Special Features |
+|---------|-------|---------|-----------------|
+| `c-kimi` | kimi-k2:cloud | 256K | Fast, general purpose |
+| `c-kimi-thinking` | kimi-k2-thinking:cloud | 256K | Sequential reasoning, 200-300 tool calls |
+| `c-gemini` | gemini-3-pro-preview:latest | 1M | Multimodal, SOTA reasoning |
+| `c-deepseek` | deepseek-v3.1:671b-cloud | 160K | Hybrid thinking/non-thinking |
+| `c-qwen` | qwen3-vl:cloud | TBD | Vision-language, multimodal |
 
 ## Docker Deployment
 

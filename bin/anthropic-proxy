@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# NPM binary wrapper for anthropic-proxy
+
+set -e
+
+# Get the directory where this script is located
+BIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROXY_DIR="$(cd "$BIN_DIR/.." && pwd)"
+
+# Function to show help
+show_help() {
+  cat << EOF
+Anthropic-OpenAI Proxy - Ollama Cloud adapter for Claude Code
+
+Usage:
+  anthropic-proxy <command> [options]
+
+Commands:
+  setup       Run the setup wizard
+  start       Start the proxy server
+  stop        Stop the proxy server
+  restart     Restart the proxy server
+  status      Check proxy status
+  logs        View proxy logs
+  test        Run test suite
+  help        Show this help message
+
+Environment Variables:
+  PROXY_PORT      Port to run on (default: 8000)
+  PROXY_LOG       Log file location (default: /tmp/anthropic-proxy.log)
+
+Examples:
+  anthropic-proxy setup    # First-time setup
+  anthropic-proxy start    # Start the proxy
+  anthropic-proxy status   # Check if running
+
+Documentation: https://github.com/YOUR_USERNAME/anthropic-openai-proxy
+EOF
+}
+
+# Parse command
+COMMAND="${1:-help}"
+
+case "$COMMAND" in
+  setup)
+    cd "$PROXY_DIR"
+    exec ./setup.sh
+    ;;
+
+  start)
+    cd "$PROXY_DIR"
+    if [ ! -f "venv/bin/python" ]; then
+      echo "❌ Not set up. Run: anthropic-proxy setup"
+      exit 1
+    fi
+    source shell-integration.sh
+    _ensure_proxy_running
+    ;;
+
+  stop)
+    source "$PROXY_DIR/shell-integration.sh"
+    proxy-stop
+    ;;
+
+  restart)
+    source "$PROXY_DIR/shell-integration.sh"
+    proxy-restart
+    ;;
+
+  status)
+    source "$PROXY_DIR/shell-integration.sh"
+    proxy-status
+    ;;
+
+  logs)
+    source "$PROXY_DIR/shell-integration.sh"
+    proxy-logs
+    ;;
+
+  test)
+    cd "$PROXY_DIR"
+    if [ ! -f "venv/bin/pytest" ]; then
+      echo "❌ Not set up. Run: anthropic-proxy setup"
+      exit 1
+    fi
+    exec ./venv/bin/pytest "$@"
+    ;;
+
+  help|--help|-h)
+    show_help
+    ;;
+
+  *)
+    echo "❌ Unknown command: $COMMAND"
+    echo ""
+    show_help
+    exit 1
+    ;;
+esac
