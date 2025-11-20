@@ -181,6 +181,10 @@ class OllamaCloudClient:
                 response_json = response.json()
                 return ChatCompletionResponse(**response_json)
 
+            except (OllamaCloudRateLimitError, OllamaCloudTimeoutError, OllamaCloudError):
+                # Re-raise our custom exceptions without wrapping
+                raise
+
             except httpx.TimeoutException as e:
                 logger.error(f"Request timed out after {self.timeout}s")
                 raise OllamaCloudTimeoutError(
@@ -280,6 +284,10 @@ class OllamaCloudClient:
                         except json.JSONDecodeError as e:
                             logger.warning(f"Failed to parse chunk JSON: {e}")
                             continue
+
+        except (OllamaCloudRateLimitError, OllamaCloudTimeoutError, OllamaCloudError):
+            # Re-raise our custom exceptions without wrapping
+            raise
 
         except httpx.TimeoutException as e:
             logger.error(f"Streaming request timed out after {self.timeout}s")
