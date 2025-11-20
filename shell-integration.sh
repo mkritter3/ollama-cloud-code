@@ -65,16 +65,18 @@ _use_anthropic_proxy() {
   export ANTHROPIC_AUTH_TOKEN="dummy"  # Required but unused
   export ANTHROPIC_MODEL="$model"
   export ANTHROPIC_SMALL_FAST_MODEL="$fast_model"
+  # Set default model for Claude -> Ollama translation
+  export DEFAULT_OLLAMA_MODEL="$model"
   unset ANTHROPIC_API_KEY
 }
 
 # Model-specific launchers with auto-start
 c-kimi() {
-  _use_anthropic_proxy "kimi-k2:cloud" "kimi-k2:cloud" && claude "$@"
+  _use_anthropic_proxy "kimi-k2-thinking:cloud" "kimi-k2-thinking:cloud" && claude "$@"
 }
 
 c-kimi-thinking() {
-  _use_anthropic_proxy "kimi-k2-thinking:cloud" "kimi-k2:cloud" && claude "$@"
+  _use_anthropic_proxy "kimi-k2-thinking:cloud" "kimi-k2-thinking:cloud" && claude "$@"
 }
 
 c-gemini() {

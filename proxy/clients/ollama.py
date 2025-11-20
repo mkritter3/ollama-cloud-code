@@ -139,6 +139,7 @@ class OllamaCloudClient:
         request_data = request.model_dump(exclude_none=True)
         request_data["stream"] = False
 
+        logger.info(f"Sending to Ollama: model={request_data.get('model')}")
         logger.info(
             "Creating chat completion",
             extra={

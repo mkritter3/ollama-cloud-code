@@ -1,5 +1,6 @@
 """Translate Anthropic Messages API requests to OpenAI Chat Completions format"""
 import json
+import os
 from typing import Any
 
 from proxy.models.anthropic import (
@@ -23,15 +24,72 @@ from proxy.models.openai import (
 )
 
 
+# Model name translation: Claude model names -> Ollama model names
+CLAUDE_TO_OLLAMA_MODEL_MAP = {
+    # Claude Sonnet models -> Kimi K2 Thinking (most capable)
+    "claude-3-5-sonnet-20241022": "kimi-k2-thinking:cloud",
+    "claude-3-5-sonnet-20240620": "kimi-k2-thinking:cloud",
+    "claude-3-sonnet-20240229": "kimi-k2-thinking:cloud",
+    # Claude Haiku models -> Kimi K2 Thinking (fast but capable)
+    "claude-3-5-haiku-20241022": "kimi-k2-thinking:cloud",
+    "claude-haiku-4-5-20251001": "kimi-k2-thinking:cloud",  # Claude Code subagents
+    "claude-3-haiku-20240307": "kimi-k2-thinking:cloud",
+    # Claude Opus models -> Gemini 3 Pro (most powerful alternative)
+    "claude-3-opus-20240229": "gemini-3-pro-preview:latest",
+}
+
+
+def _translate_model_name(claude_model: str) -> str:
+    """Translate Claude model names to Ollama model names
+
+    If the model name starts with 'claude-', translate it to an Ollama model.
+    Otherwise, pass through the model name unchanged (already an Ollama model).
+
+    Priority order:
+    1. DEFAULT_OLLAMA_MODEL env var (set by shell functions like c-gemini)
+    2. Hardcoded mapping for specific Claude models
+    3. Fallback to kimi-k2-thinking:cloud
+    """
+    # If already an Ollama model format (contains ':'), pass through
+    if ':' in claude_model:
+        return claude_model
+
+    # Check if it's a Claude model
+    if claude_model.startswith('claude-'):
+        # Priority 1: Use env var if explicitly set (from shell functions)
+        env_model = os.getenv('DEFAULT_OLLAMA_MODEL')
+        if env_model:
+            return env_model
+
+        # Priority 2: Use hardcoded mapping for known Claude models
+        if claude_model in CLAUDE_TO_OLLAMA_MODEL_MAP:
+            return CLAUDE_TO_OLLAMA_MODEL_MAP[claude_model]
+
+        # Priority 3: Fallback
+        return 'kimi-k2-thinking:cloud'
+
+    # Not a Claude model, pass through
+    return claude_model
+
+
 def translate_request(anthropic_req: MessagesRequest) -> ChatCompletionRequest:
     """Translate Anthropic request to OpenAI format
 
     Key translations:
-    1. System prompt: Move from root to first message with role="system"
-    2. Messages: Convert content blocks to OpenAI format
-    3. Tools: Wrap input_schema in function.parameters
-    4. Tool results: Convert role="user" with tool_result to role="tool"
+    1. Model name: Translate Claude models to Ollama models
+    2. System prompt: Move from root to first message with role="system"
+    3. Messages: Convert content blocks to OpenAI format
+    4. Tools: Wrap input_schema in function.parameters
+    5. Tool results: Convert role="user" with tool_result to role="tool"
     """
+    # Translate model name
+    model_name = _translate_model_name(anthropic_req.model)
+
+    # Debug logging
+    import logging
+    logger = logging.getLogger(__name__)
+    logger.info(f"Model translation: {anthropic_req.model} -> {model_name}")
+
     messages: list[ChatMessage] = []
 
     # Add system message if present
@@ -55,7 +113,7 @@ def translate_request(anthropic_req: MessagesRequest) -> ChatCompletionRequest:
 
     # Build OpenAI request
     openai_req = ChatCompletionRequest(
-        model=anthropic_req.model,
+        model=model_name,  # Use translated model name
         messages=messages,
         max_tokens=anthropic_req.max_tokens,
         temperature=anthropic_req.temperature,
@@ -110,7 +168,18 @@ def _translate_message(msg: Message) -> list[ChatMessage]:
 
         elif isinstance(block, ToolResultContent):
             # Tool results become separate messages with role="tool"
-            content = block.content if isinstance(block.content, str) else json.dumps(block.content)
+            if isinstance(block.content, str):
+                content = block.content
+            elif isinstance(block.content, list):
+                # Convert Pydantic models to dicts before serializing
+                content_dicts = [
+                    item.model_dump() if hasattr(item, 'model_dump') else item
+                    for item in block.content
+                ]
+                content = json.dumps(content_dicts)
+            else:
+                content = json.dumps(block.content)
+
             result_messages.append(ChatMessage(
                 role="tool",
                 tool_call_id=block.tool_use_id,

@@ -62,12 +62,28 @@ async def handle_messages_request(
         # Map Ollama Cloud errors to appropriate HTTP status codes
         logger.error(f"Ollama Cloud API error: {e}")
 
-        if "rate limit" in str(e).lower():
+        error_str = str(e)
+
+        # Extract status code from error message if present (e.g., "API returned 400: ...")
+        if "API returned " in error_str:
+            try:
+                status_code = int(error_str.split("API returned ")[1].split(":")[0])
+                # Pass through 4xx errors as bad requests
+                if 400 <= status_code < 500:
+                    raise HTTPException(
+                        status_code=status_code,
+                        detail={"error": {"type": "invalid_request_error", "message": error_str}}
+                    )
+            except (ValueError, IndexError):
+                pass
+
+        # Handle specific error patterns
+        if "rate limit" in error_str.lower() or "429" in error_str:
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail=str(e)
             )
-        elif "timeout" in str(e).lower():
+        elif "timeout" in error_str.lower() or "504" in error_str:
             raise HTTPException(
                 status_code=status.HTTP_504_GATEWAY_TIMEOUT,
                 detail=str(e)
@@ -156,7 +172,8 @@ async def _handle_streaming(
             openai_stream = ollama_client.create_chat_completion_stream(openai_request)
 
             # Translate to Anthropic SSE events
-            async for sse_event in translate_stream(openai_stream, anthropic_request.model):
+            # Use the translated model from openai_request, not the original
+            async for sse_event in translate_stream(openai_stream, openai_request.model):
                 yield sse_event
 
             logger.info("Successfully completed streaming request")

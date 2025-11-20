@@ -78,6 +78,12 @@ class Message(BaseModel):
     content: Union[str, list[ContentBlock]]
 
 
+class ThinkingConfig(BaseModel):
+    """Extended thinking configuration"""
+    type: Literal["enabled", "disabled"]
+    budget_tokens: Optional[int] = None  # Only for type="enabled"
+
+
 class MessagesRequest(BaseModel):
     """Anthropic Messages API request"""
     model: str
@@ -90,6 +96,7 @@ class MessagesRequest(BaseModel):
     stop_sequences: Optional[list[str]] = None
     stream: bool = False
     tools: Optional[list[Tool]] = None
+    thinking: Optional[ThinkingConfig] = None  # Extended thinking mode
     metadata: Optional[dict[str, Any]] = None
 
 
@@ -99,6 +106,8 @@ class Usage(BaseModel):
     """Token usage statistics"""
     input_tokens: int
     output_tokens: int
+    cache_creation_input_tokens: int = 0  # Tokens written to cache
+    cache_read_input_tokens: int = 0      # Tokens read from cache
 
 
 class MessagesResponse(BaseModel):
