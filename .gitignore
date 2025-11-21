@@ -35,7 +35,8 @@ env/
 # Claude Code (track most, ignore generated files)
 .claude/logs/
 .claude/cache/
-.claude/.DS_Store
+.claude/**/.DS_Store
+.claude/**/__pycache__/
 
 # Testing
 .coverage
