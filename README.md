@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![Tests](https://img.shields.io/badge/tests-44%20passing-brightgreen.svg)](https://github.com/YOUR_USERNAME/anthropic-openai-proxy)
+[![Tests](https://img.shields.io/badge/tests-44%20passing-brightgreen.svg)](https://github.com/mkritter3/anthropic-openai-proxy)
 
 Production-ready proxy server that translates between Anthropic Messages API and OpenAI Chat Completions API, enabling **Claude Code** to work seamlessly with **Ollama Cloud models** (Kimi, Gemini, DeepSeek, Qwen).
 
@@ -10,7 +10,7 @@ Production-ready proxy server that translates between Anthropic Messages API and
 
 ```bash
 # One-line install
-curl -fsSL https://raw.githubusercontent.com/YOUR_USERNAME/anthropic-openai-proxy/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/mkritter3/anthropic-openai-proxy/main/install.sh | bash
 
 # Add your Ollama Cloud API key to ~/.anthropic-openai-proxy/.env
 
@@ -34,13 +34,13 @@ c-kimi "Say hello!"
 ### Option 1: One-Liner (Recommended)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/YOUR_USERNAME/anthropic-openai-proxy/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/mkritter3/anthropic-openai-proxy/main/install.sh | bash
 ```
 
 ### Option 2: Manual Clone
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/anthropic-openai-proxy.git ~/.anthropic-openai-proxy
+git clone https://github.com/mkritter3/anthropic-openai-proxy.git ~/.anthropic-openai-proxy
 cd ~/.anthropic-openai-proxy
 ./setup.sh
 ```
