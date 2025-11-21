@@ -38,6 +38,14 @@ env/
 .claude/**/.DS_Store
 .claude/**/__pycache__/
 
+# MCP setup files (not relevant to proxy project)
+.claude/commands/mcp.md
+.claude/commands/smart-mcp.md
+.claude/commands/e2e-test.md
+.claude/commands/full-stack.md
+claude_mcp_config.json
+setup-mcp.sh
+
 # Testing
 .coverage
 htmlcov/
