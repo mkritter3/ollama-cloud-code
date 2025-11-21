@@ -1,18 +1,18 @@
-# Anthropic-OpenAI Proxy
+# Ollama Cloud Code
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![Tests](https://img.shields.io/badge/tests-44%20passing-brightgreen.svg)](https://github.com/mkritter3/anthropic-openai-proxy)
+[![Tests](https://img.shields.io/badge/tests-44%20passing-brightgreen.svg)](https://github.com/mkritter3/ollama-cloud-code)
 
-Production-ready proxy server that translates between Anthropic Messages API and OpenAI Chat Completions API, enabling **Claude Code** to work seamlessly with **Ollama Cloud models** (Kimi, Gemini, DeepSeek, Qwen).
+**Run Claude Code with Ollama Cloud models** - Production-ready proxy that translates between Anthropic and OpenAI APIs, enabling **Claude Code** to work seamlessly with **Kimi, Gemini, DeepSeek, and Qwen**.
 
 ## ⚡ Quick Start
 
 ```bash
 # One-line install
-curl -fsSL https://raw.githubusercontent.com/mkritter3/anthropic-openai-proxy/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/mkritter3/ollama-cloud-code/main/install.sh | bash
 
-# Add your Ollama Cloud API key to ~/.anthropic-openai-proxy/.env
+# Add your Ollama Cloud API key to ~/.ollama-cloud-code/.env
 
 # Reload shell and test
 source ~/.zshrc
@@ -21,34 +21,36 @@ c-kimi "Say hello!"
 
 **That's it!** The proxy auto-starts when you use `c-kimi`, `c-gemini`, etc.
 
-## 🌟 Why This Proxy?
+## 🌟 Why Ollama Cloud Code?
 
-- **✅ Streaming Tool Calls**: Works where LiteLLM fails
-- **✅ Circuit Breaker**: Automatic failover and recovery
-- **✅ Prometheus Metrics**: Production-grade observability
-- **✅ Zero-Config**: Auto-starts when needed
-- **✅ Battle-Tested**: 44 comprehensive tests, all passing
+**Use Claude Code's powerful features with affordable Ollama Cloud models:**
+
+- **✅ Run Claude Code with any Ollama model** - Kimi, Gemini, DeepSeek, Qwen
+- **✅ Streaming Tool Calls** - Full support for Claude Code's tool calling
+- **✅ Zero-Config** - Auto-starts when needed, no manual setup
+- **✅ Production-Ready** - Circuit breaker, metrics, battle-tested
+- **✅ Cost-Effective** - Use affordable cloud models instead of Claude API
 
 ## 📦 Installation
 
 ### Option 1: One-Liner (Recommended)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/mkritter3/anthropic-openai-proxy/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/mkritter3/ollama-cloud-code/main/install.sh | bash
 ```
 
 ### Option 2: Manual Clone
 
 ```bash
-git clone https://github.com/mkritter3/anthropic-openai-proxy.git ~/.anthropic-openai-proxy
-cd ~/.anthropic-openai-proxy
+git clone https://github.com/mkritter3/ollama-cloud-code.git ~/.ollama-cloud-code
+cd ~/.ollama-cloud-code
 ./setup.sh
 ```
 
 ### Option 3: NPM (Coming Soon)
 
 ```bash
-npm install -g @anthropic-proxy/ollama-cloud
+npm install -g @ollama-cloud-code/cli
 anthropic-proxy setup
 ```
 
@@ -128,7 +130,7 @@ anthropic-proxy setup
 
 1. **Clone and setup**:
 ```bash
-cd /Volumes/MKR\ HD/vesikaa/anthropic-openai-proxy
+cd /Volumes/MKR\ HD/vesikaa/ollama-cloud-code
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
@@ -213,7 +215,7 @@ docker-compose down
 
 ```bash
 # Build image
-docker build -t anthropic-openai-proxy .
+docker build -t ollama-cloud-code .
 
 # Run container
 docker run -d \
@@ -221,7 +223,7 @@ docker run -d \
   -p 8000:8000 \
   -e OLLAMA_API_KEY=your-key-here \
   -e OLLAMA_BASE_URL=https://ollama.com \
-  anthropic-openai-proxy
+  ollama-cloud-code
 
 # View logs
 docker logs -f anthropic-proxy
@@ -435,7 +437,7 @@ mypy proxy/
 ### Project Structure
 
 ```
-anthropic-openai-proxy/
+ollama-cloud-code/
 ├── proxy/
 │   ├── __init__.py
 │   ├── config.py              # Environment configuration
