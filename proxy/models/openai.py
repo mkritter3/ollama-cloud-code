@@ -3,7 +3,7 @@
 Based on: https://platform.openai.com/docs/api-reference/chat
 """
 from typing import Any, Literal, Optional, Union
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 
 
 # Request Models
@@ -71,8 +71,19 @@ class ToolCall(BaseModel):
     function: FunctionCall
 
 
+class ResponseFormat(BaseModel):
+    """Response format for JSON mode"""
+    type: Literal["text", "json_object"] = "text"
+
+
 class ChatCompletionRequest(BaseModel):
-    """OpenAI Chat Completions API request"""
+    """OpenAI Chat Completions API request with pass-through support
+
+    Supports standard OpenAI fields plus pass-through for provider-specific
+    parameters (e.g., Anthropic's cache_control, thinking)
+    """
+    model_config = ConfigDict(extra='allow')  # Allow pass-through fields
+
     model: str
     messages: list[ChatMessage]
     max_tokens: Optional[int] = None
@@ -87,6 +98,7 @@ class ChatCompletionRequest(BaseModel):
     user: Optional[str] = None
     tools: Optional[list[Tool]] = None
     tool_choice: Optional[Union[Literal["none", "auto"], dict[str, Any]]] = None
+    response_format: Optional[ResponseFormat] = None
 
 
 # Response Models

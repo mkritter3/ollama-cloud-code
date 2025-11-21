@@ -133,7 +133,13 @@ class ThinkingConfig(BaseModel):
 
 
 class MessagesRequest(BaseModel):
-    """Anthropic Messages API request"""
+    """Anthropic Messages API request with pass-through support
+
+    Supports standard Anthropic fields plus accepts OpenAI-specific fields
+    like tool_choice and response_format for maximum compatibility.
+    """
+    model_config = ConfigDict(extra='allow')  # Allow pass-through fields
+
     model: str
     messages: list[Message]
     max_tokens: int = 4096

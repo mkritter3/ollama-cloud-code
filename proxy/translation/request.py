@@ -111,7 +111,7 @@ def translate_request(anthropic_req: MessagesRequest) -> ChatCompletionRequest:
         translated_msgs = _translate_message(msg)
         messages.extend(translated_msgs)
 
-    # Build OpenAI request
+    # Build OpenAI request with standard fields
     openai_req = ChatCompletionRequest(
         model=model_name,  # Use translated model name
         messages=messages,
@@ -126,6 +126,32 @@ def translate_request(anthropic_req: MessagesRequest) -> ChatCompletionRequest:
     if anthropic_req.tools:
         translated_tools = [_translate_tool(tool) for tool in anthropic_req.tools]
         openai_req.tools = [t for t in translated_tools if t is not None]
+
+    # Pass through Anthropic-specific parameters via extra fields
+    # These will be preserved if the provider supports them
+    if anthropic_req.thinking:
+        # Anthropic's extended thinking mode
+        openai_req.thinking = anthropic_req.thinking.model_dump()
+        logger.info(f"Pass-through: thinking mode enabled with config: {openai_req.thinking}")
+
+    if anthropic_req.metadata:
+        # Anthropic's metadata for tracking
+        openai_req.metadata = anthropic_req.metadata
+        logger.info("Pass-through: metadata included in request")
+
+    # Pass through OpenAI-specific parameters if present in Anthropic request
+    # (allows clients to send hybrid requests)
+    if hasattr(anthropic_req, 'tool_choice') and anthropic_req.tool_choice:
+        openai_req.tool_choice = anthropic_req.tool_choice
+        logger.info(f"Pass-through: tool_choice = {openai_req.tool_choice}")
+
+    if hasattr(anthropic_req, 'response_format') and anthropic_req.response_format:
+        from proxy.models.openai import ResponseFormat
+        if isinstance(anthropic_req.response_format, dict):
+            openai_req.response_format = ResponseFormat(**anthropic_req.response_format)
+        else:
+            openai_req.response_format = anthropic_req.response_format
+        logger.info(f"Pass-through: response_format = {openai_req.response_format}")
 
     return openai_req
 

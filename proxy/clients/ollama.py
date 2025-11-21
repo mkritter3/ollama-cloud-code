@@ -1,4 +1,5 @@
 """HTTP client for Ollama Cloud API with error handling and retry logic"""
+import asyncio
 import json
 import httpx
 import logging
@@ -20,6 +21,10 @@ from proxy.resilience.circuit_breaker import (
     CircuitBreaker,
     CircuitBreakerConfig,
     CircuitBreakerError,
+)
+from proxy.resilience.rate_limiter import (
+    TokenBucketRateLimiter,
+    RateLimiterConfig,
 )
 
 logger = logging.getLogger(__name__)
@@ -103,6 +108,15 @@ class OllamaCloudClient:
             )
         )
 
+        # Initialize rate limiter to smooth traffic
+        self.rate_limiter = TokenBucketRateLimiter(
+            config=RateLimiterConfig(
+                tokens_per_second=10.0,  # Allow 10 requests per second
+                bucket_size=20,  # Allow bursts up to 20 requests
+                initial_tokens=20,  # Start with full bucket
+            )
+        )
+
     async def __aenter__(self):
         """Async context manager entry"""
         return self
@@ -161,6 +175,11 @@ class OllamaCloudClient:
             }
         )
 
+        # Acquire rate limit token before making request
+        wait_time = await self.rate_limiter.acquire()
+        if wait_time > 0:
+            logger.info(f"Rate limited: waited {wait_time:.2f}s before request")
+
         # Define the actual API call as an async function
         async def _make_request():
             try:
@@ -218,7 +237,7 @@ class OllamaCloudClient:
         self,
         request: ChatCompletionRequest,
     ) -> AsyncIterator[ChatCompletionChunk]:
-        """Create streaming chat completion
+        """Create streaming chat completion with retry logic
 
         Args:
             request: OpenAI-format chat completion request
@@ -247,70 +266,114 @@ class OllamaCloudClient:
             }
         )
 
-        try:
-            async with self.client.stream(
-                "POST",
-                url,
-                headers=headers,
-                json=request_data,
-            ) as response:
-                # Handle rate limiting
-                if response.status_code == 429:
-                    retry_after = response.headers.get("Retry-After", "60")
-                    logger.warning(f"Rate limit exceeded, retry after {retry_after}s")
-                    raise OllamaCloudRateLimitError(
-                        f"Rate limit exceeded. Retry after {retry_after} seconds."
-                    )
+        # Acquire rate limit token before making request
+        wait_time = await self.rate_limiter.acquire()
+        if wait_time > 0:
+            logger.info(f"Rate limited: waited {wait_time:.2f}s before streaming request")
 
-                # Handle other HTTP errors
-                if response.status_code >= 400:
-                    error_detail = await response.aread()
-                    logger.error(
-                        f"Ollama Cloud API error: {response.status_code}",
-                        extra={"response": error_detail.decode()}
-                    )
-                    raise OllamaCloudError(
-                        f"API returned {response.status_code}: {error_detail.decode()}"
-                    )
+        # Retry logic for connection establishment
+        max_retries = 3
+        retry_count = 0
+        last_exception = None
 
-                # Stream response chunks
-                async for line in response.aiter_lines():
-                    line = line.strip()
+        while retry_count < max_retries:
+            try:
+                # Wrap stream establishment with circuit breaker
+                async def _establish_stream():
+                    return await self.client.stream(
+                        "POST",
+                        url,
+                        headers=headers,
+                        json=request_data,
+                    ).__aenter__()
 
-                    # Skip empty lines and comments
-                    if not line or line.startswith(":"):
-                        continue
+                response = await self.circuit_breaker.call_async(_establish_stream)
 
-                    # Parse SSE format: "data: {...}"
-                    if line.startswith("data: "):
-                        json_str = line[6:]  # Remove "data: " prefix
+                # Stream established successfully - now yield chunks
+                async with response:
+                    # Handle rate limiting
+                    if response.status_code == 429:
+                        retry_after = response.headers.get("Retry-After", "60")
+                        logger.warning(f"Rate limit exceeded, retry after {retry_after}s")
+                        raise OllamaCloudRateLimitError(
+                            f"Rate limit exceeded. Retry after {retry_after} seconds."
+                        )
 
-                        # OpenAI sends "[DONE]" as final message
-                        if json_str == "[DONE]":
-                            break
+                    # Handle other HTTP errors
+                    if response.status_code >= 400:
+                        error_detail = await response.aread()
+                        logger.error(
+                            f"Ollama Cloud API error: {response.status_code}",
+                            extra={"response": error_detail.decode()}
+                        )
+                        raise OllamaCloudError(
+                            f"API returned {response.status_code}: {error_detail.decode()}"
+                        )
 
-                        try:
-                            chunk_data = json.loads(json_str)
-                            chunk = ChatCompletionChunk(**chunk_data)
-                            yield chunk
-                        except json.JSONDecodeError as e:
-                            logger.warning(f"Failed to parse chunk JSON: {e}")
+                    # Stream response chunks
+                    async for line in response.aiter_lines():
+                        line = line.strip()
+
+                        # Skip empty lines and comments
+                        if not line or line.startswith(":"):
                             continue
 
-        except (OllamaCloudRateLimitError, OllamaCloudTimeoutError, OllamaCloudError):
-            # Re-raise our custom exceptions without wrapping
-            raise
+                        # Parse SSE format: "data: {...}"
+                        if line.startswith("data: "):
+                            json_str = line[6:]  # Remove "data: " prefix
 
-        except httpx.TimeoutException as e:
-            logger.error(f"Streaming request timed out after {self.timeout}s")
-            raise OllamaCloudTimeoutError(
-                f"Streaming request timed out after {self.timeout} seconds"
-            ) from e
+                            # OpenAI sends "[DONE]" as final message
+                            if json_str == "[DONE]":
+                                break
 
-        except httpx.NetworkError as e:
-            logger.error(f"Network error during streaming: {e}")
-            raise OllamaCloudError(f"Network error during streaming: {e}") from e
+                            try:
+                                chunk_data = json.loads(json_str)
+                                chunk = ChatCompletionChunk(**chunk_data)
+                                yield chunk
+                            except json.JSONDecodeError as e:
+                                logger.warning(f"Failed to parse chunk JSON: {e}")
+                                continue
 
-        except Exception as e:
-            logger.error(f"Unexpected streaming error: {e}", exc_info=True)
-            raise OllamaCloudError(f"Unexpected streaming error: {e}") from e
+                # Successfully established stream and yielded all chunks
+                return  # Exit retry loop on success
+
+            except (OllamaCloudRateLimitError, OllamaCloudError):
+                # Don't retry rate limits or API errors
+                raise
+
+            except (httpx.TimeoutException, httpx.NetworkError, CircuitBreakerError) as e:
+                # Retryable errors - only retry if we haven't started yielding chunks yet
+                last_exception = e
+                retry_count += 1
+
+                if retry_count < max_retries:
+                    # Exponential backoff: 2s, 4s, 8s
+                    wait_time = min(2 ** retry_count, 10)
+                    logger.warning(
+                        f"Stream connection failed (attempt {retry_count}/{max_retries}), "
+                        f"retrying in {wait_time}s: {type(e).__name__}"
+                    )
+                    await asyncio.sleep(wait_time)
+                else:
+                    # Max retries exceeded
+                    logger.error(f"Stream connection failed after {max_retries} attempts")
+                    if isinstance(e, httpx.TimeoutException):
+                        raise OllamaCloudTimeoutError(
+                            f"Streaming request timed out after {max_retries} retries"
+                        ) from e
+                    elif isinstance(e, httpx.NetworkError):
+                        raise OllamaCloudError(
+                            f"Network error during streaming after {max_retries} retries: {e}"
+                        ) from e
+                    else:
+                        raise OllamaCloudError(
+                            f"Circuit breaker open after {max_retries} retries"
+                        ) from e
+
+            except Exception as e:
+                logger.error(f"Unexpected streaming error: {e}", exc_info=True)
+                raise OllamaCloudError(f"Unexpected streaming error: {e}") from e
+
+        # If we exit the loop without success, raise the last exception
+        if last_exception:
+            raise OllamaCloudError(f"Stream failed after {max_retries} retries") from last_exception
