@@ -3,7 +3,7 @@
 Based on: https://docs.anthropic.com/en/api/messages
 """
 from typing import Any, Literal, Optional, Union
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 
 
 # Request Models
@@ -16,18 +16,58 @@ class ToolInputSchema(BaseModel):
 
 
 class Tool(BaseModel):
-    """Tool definition for function calling
+    """Fully permissive tool definition supporting ALL formats
 
-    Supports both:
-    - Standard Anthropic tools (description + input_schema required)
-    - Native Claude tools (type field, like web_search_20250305)
+    Supports:
+    - Standard Anthropic tools: {name, description, input_schema}
+    - Native Claude tools: {type: "web_search_20250305", name, max_uses}
+    - OpenAI function tools: {type: "function", function: {name, parameters}}
+    - MCP tools: Any provider-specific format
+    - Future/unknown formats: Preserves all fields via extra='allow'
+
+    Design Philosophy (per GPT-5 Pro analysis):
+    - NO required fields (different providers put data in different places)
+    - Accepts and preserves ALL unknown fields
+    - Use canonical_name property to extract name from common locations
+    - Ingress is permissive, egress validation happens per-provider
     """
-    name: str
+    model_config = ConfigDict(extra='allow')  # Critical: preserve unknown fields
+
+    # Standard Anthropic fields (all optional)
+    name: Optional[str] = None
     description: Optional[str] = None
-    input_schema: Optional[ToolInputSchema] = None
-    # Native Claude tool fields
-    type: Optional[str] = None  # e.g., "web_search_20250305"
+    input_schema: Optional[Union[ToolInputSchema, dict[str, Any]]] = None
+
+    # Native Claude fields (optional)
+    type: Optional[str] = None  # e.g., "web_search_20250305" or "function"
     max_uses: Optional[int] = None
+
+    # OpenAI function field (optional)
+    function: Optional[dict[str, Any]] = None
+
+    @property
+    def canonical_name(self) -> Optional[str]:
+        """Extract tool name from various possible locations
+
+        Tries (in order):
+        1. Top-level 'name' (Anthropic, Claude native)
+        2. Nested 'function.name' (OpenAI)
+        3. None if not found
+
+        Returns:
+            Tool name if found, None otherwise
+        """
+        # Try top-level name first (Anthropic/Claude native)
+        if self.name:
+            return self.name
+
+        # Try OpenAI-style function.name
+        if self.function and isinstance(self.function, dict):
+            fn_name = self.function.get('name')
+            if isinstance(fn_name, str):
+                return fn_name
+
+        return None
 
 
 class CacheControl(BaseModel):

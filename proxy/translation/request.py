@@ -122,9 +122,10 @@ def translate_request(anthropic_req: MessagesRequest) -> ChatCompletionRequest:
         stop=anthropic_req.stop_sequences,
     )
 
-    # Translate tools if present
+    # Translate tools if present (filter out None for native Claude tools)
     if anthropic_req.tools:
-        openai_req.tools = [_translate_tool(tool) for tool in anthropic_req.tools]
+        translated_tools = [_translate_tool(tool) for tool in anthropic_req.tools]
+        openai_req.tools = [t for t in translated_tools if t is not None]
 
     return openai_req
 
@@ -224,20 +225,71 @@ def _translate_message(msg: Message) -> list[ChatMessage]:
     return result_messages if result_messages else [main_message]
 
 
-def _translate_tool(anthropic_tool: AnthropicTool) -> OpenAITool:
+def _translate_tool(anthropic_tool: AnthropicTool) -> OpenAITool | None:
     """Translate Anthropic tool definition to OpenAI format
 
-    Key change: input_schema becomes function.parameters
+    Handles multiple tool formats:
+    1. Standard Anthropic: {name, description, input_schema} -> Translate to OpenAI
+    2. Native Claude: {type: "web_search_20250305", ...} -> Skip (Claude-specific)
+    3. OpenAI format: {function: {name, parameters}} -> Pass through
+    4. Unknown: Attempt best-effort translation
+
+    Returns None if tool should be filtered (native Claude tools)
     """
-    return OpenAITool(
-        type="function",
-        function=Function(
-            name=anthropic_tool.name,
-            description=anthropic_tool.description,
-            parameters=FunctionParameters(
+    import logging
+    logger = logging.getLogger(__name__)
+
+    # Native Claude tools (date-versioned types) are for Claude itself, not downstream
+    if anthropic_tool.type and "_202" in str(anthropic_tool.type):
+        logger.info(f"Filtering native Claude tool: {anthropic_tool.type}")
+        return None
+
+    # If tool is already in OpenAI format (has function field), pass through
+    if anthropic_tool.function:
+        logger.info(f"Passing through OpenAI-format tool: {anthropic_tool.canonical_name}")
+        return OpenAITool(
+            type="function",
+            function=Function(
+                name=anthropic_tool.function.get("name", ""),
+                description=anthropic_tool.function.get("description"),
+                parameters=anthropic_tool.function.get("parameters", {})
+            )
+        )
+
+    # Standard Anthropic tool - translate to OpenAI format
+    tool_name = anthropic_tool.canonical_name
+    if not tool_name:
+        logger.warning(f"Tool missing name, skipping: {anthropic_tool.model_dump()}")
+        return None
+
+    # Handle optional fields with defaults
+    description = anthropic_tool.description or ""
+
+    # Build parameters from input_schema if present
+    if anthropic_tool.input_schema:
+        if isinstance(anthropic_tool.input_schema, dict):
+            # Raw dict format
+            parameters = anthropic_tool.input_schema
+        else:
+            # ToolInputSchema model
+            parameters = FunctionParameters(
                 type="object",
                 properties=anthropic_tool.input_schema.properties,
                 required=anthropic_tool.input_schema.required
             )
+    else:
+        # No input schema - empty object
+        parameters = FunctionParameters(
+            type="object",
+            properties={},
+            required=[]
+        )
+
+    return OpenAITool(
+        type="function",
+        function=Function(
+            name=tool_name,
+            description=description,
+            parameters=parameters
         )
     )

@@ -19,7 +19,7 @@ class Function(BaseModel):
     """Function definition"""
     name: str
     description: Optional[str] = None
-    parameters: FunctionParameters
+    parameters: Union[FunctionParameters, dict[str, Any]]
 
 
 class Tool(BaseModel):
