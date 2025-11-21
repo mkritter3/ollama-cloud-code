@@ -89,7 +89,7 @@ async def handle_messages_request(
                     }
                 }
             )
-        elif "timeout" in error_str.lower() or "504" in error_str:
+        elif "timeout" in error_str.lower() or "time out" in error_str.lower() or "timed out" in error_str.lower() or "504" in error_str:
             raise HTTPException(
                 status_code=status.HTTP_504_GATEWAY_TIMEOUT,
                 detail={
