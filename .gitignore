@@ -28,10 +28,14 @@ env/
 # IDEs
 .vscode/
 .idea/
-.claude/
 *.swp
 *.swo
 *~
+
+# Claude Code (track most, ignore generated files)
+.claude/logs/
+.claude/cache/
+.claude/.DS_Store
 
 # Testing
 .coverage
