@@ -80,7 +80,7 @@ c-kimi-thinking() {
 }
 
 c-gemini() {
-  _use_anthropic_proxy "gemini-3-pro-preview:latest" "gemini-3-pro-preview:latest" && claude "$@"
+  _use_anthropic_proxy "gemini-3-pro-preview:cloud" "gemini-3-pro-preview:cloud" && claude "$@"
 }
 
 c-deepseek() {
@@ -88,7 +88,7 @@ c-deepseek() {
 }
 
 c-qwen() {
-  _use_anthropic_proxy "qwen3-vl:cloud" "qwen3-vl:cloud" && claude "$@"
+  _use_anthropic_proxy "qwen3-vl:235b-cloud" "qwen3-vl:235b-cloud" && claude "$@"
 }
 
 # Backward compatibility
