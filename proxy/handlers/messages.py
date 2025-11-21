@@ -56,7 +56,7 @@ async def handle_messages_request(
         if request.stream:
             return await _handle_streaming(request, openai_request, ollama_client)
         else:
-            return await _handle_non_streaming(openai_request, ollama_client)
+            return await _handle_non_streaming(request, openai_request, ollama_client)
 
     except OllamaCloudError as e:
         # Map Ollama Cloud errors to appropriate HTTP status codes
@@ -142,6 +142,7 @@ async def handle_messages_request(
 
 
 async def _handle_non_streaming(
+    anthropic_request: MessagesRequest,
     openai_request,
     ollama_client: OllamaCloudClient,
 ) -> MessagesResponse:
@@ -158,7 +159,8 @@ async def _handle_non_streaming(
 
     # Translate OpenAI → Anthropic
     logger.debug("Translating OpenAI response to Anthropic format")
-    anthropic_response = translate_response(openai_response)
+    # Pass requested model name to avoid confusion (Gemini's fix)
+    anthropic_response = translate_response(openai_response, anthropic_request.model)
 
     logger.info(
         "Successfully completed non-streaming request",
@@ -202,8 +204,8 @@ async def _handle_streaming(
             openai_stream = ollama_client.create_chat_completion_stream(openai_request)
 
             # Translate to Anthropic SSE events
-            # Use the translated model from openai_request, not the original
-            async for sse_event in translate_stream(openai_stream, openai_request.model):
+            # Use requested model name to avoid confusion (Gemini's fix)
+            async for sse_event in translate_stream(openai_stream, anthropic_request.model):
                 yield sse_event
 
             logger.info("Successfully completed streaming request")

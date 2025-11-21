@@ -254,19 +254,11 @@ async def translate_stream(
             is_valid, parsed_json, error_msg = state.validate_tool_call_json(tool_id)
 
             if not is_valid:
-                # Log the error and emit error event
-                logger.error(f"Tool call validation failed: {error_msg}")
-                yield _format_sse_event(
-                    "error",
-                    {
-                        "type": "error",
-                        "error": {
-                            "type": "invalid_request_error",
-                            "message": error_msg
-                        }
-                    }
-                )
-                has_errors = True
+                # Log the error but allow stream to continue (relaxed validation)
+                # This allows the client (Claude Code) to handle the invalid tool call
+                logger.warning(f"Tool call validation failed (relaxed): {error_msg}")
+                # We still emit the tool call, even if invalid
+                # The client will likely fail to parse it, but that's better than aborting the stream
             else:
                 tool_name = state.tool_call_buffers[tool_id]["name"]
                 logger.info(f"Tool call {tool_id} validated successfully: {tool_name}")
@@ -280,9 +272,9 @@ async def translate_stream(
             ).model_dump()
         )
 
-        # If there were errors, adjust stop_reason
-        if has_errors:
-            state.finish_reason = "content_filter"  # Map to error state
+        # If there were errors, we don't change stop_reason in relaxed mode
+        # if has_errors:
+        #     state.finish_reason = "content_filter"
 
     # Map finish_reason to stop_reason
     stop_reason = _map_stop_reason(state.finish_reason)

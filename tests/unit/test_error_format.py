@@ -126,8 +126,9 @@ class TestTimeoutErrorFormat:
                 assert detail["type"] == "error"
                 assert detail["error"]["type"] == "timeout_error", \
                     "Error type should be timeout_error"
-                assert "timeout" in detail["error"]["message"].lower(), \
-                    "Message should mention timeout"
+                msg = detail["error"]["message"].lower()
+                assert "timeout" in msg or "timed out" in msg, \
+                    "Message should mention timeout or timed out"
 
 
 class TestAPIErrorFormat:
@@ -247,12 +248,18 @@ class TestStreamingErrorFormat:
             async for event in response.body_iterator:
                 events.append(event)
 
-            # Should have at least one error event
-            error_events = [e for e in events if b"event: error" in e]
+            # Ensure we handle both bytes and strings (StreamingResponse yields bytes)
+            error_events = []
+            for e in events:
+                if isinstance(e, bytes):
+                    e = e.decode()
+                if "event: error" in e:
+                    error_events.append(e)
+
             assert len(error_events) > 0, "Should have error event"
 
             # Parse error event
-            error_event = error_events[0].decode('utf-8')
+            error_event = error_events[0]
             assert "event: error" in error_event, "Should have error event type"
 
             # Extract data line
@@ -299,10 +306,15 @@ class TestStreamingErrorFormat:
             async for event in response.body_iterator:
                 events.append(event)
 
-            error_events = [e for e in events if b"event: error" in e]
+            error_events = []
+            for e in events:
+                if isinstance(e, bytes):
+                    e = e.decode()
+                if "event: error" in e:
+                    error_events.append(e)
             assert len(error_events) > 0, "Should have error event"
 
-            error_event = error_events[0].decode('utf-8')
+            error_event = error_events[0]
             data_lines = [line for line in error_event.split('\n') if line.startswith('data:')]
             data_json = data_lines[0][5:].strip()
 

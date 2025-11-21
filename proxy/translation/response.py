@@ -17,7 +17,7 @@ from proxy.models.anthropic import (
 )
 
 
-def translate_response(openai_resp: ChatCompletionResponse) -> MessagesResponse:
+def translate_response(openai_resp: ChatCompletionResponse, model: str | None = None) -> MessagesResponse:
     """Translate OpenAI response to Anthropic format
 
     Key translations:
@@ -48,7 +48,7 @@ def translate_response(openai_resp: ChatCompletionResponse) -> MessagesResponse:
         type="message",
         role="assistant",
         content=content,
-        model=openai_resp.model,
+        model=model or openai_resp.model,
         stop_reason=stop_reason,
         usage=usage
     )
