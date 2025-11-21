@@ -174,6 +174,8 @@ class TestStreamingErrors:
         mock_response = Mock()
         mock_response.status_code = 429
         mock_response.headers = {"Retry-After": "60"}
+        mock_response.__aenter__ = AsyncMock(return_value=mock_response)
+        mock_response.__aexit__ = AsyncMock(return_value=None)
 
         async_context = AsyncMock()
         async_context.__aenter__.return_value = mock_response
@@ -196,6 +198,8 @@ class TestStreamingErrors:
         mock_response = Mock()
         mock_response.status_code = 404
         mock_response.aread = AsyncMock(return_value=b'model "invalid-model" not found')
+        mock_response.__aenter__ = AsyncMock(return_value=mock_response)
+        mock_response.__aexit__ = AsyncMock(return_value=None)
 
         async_context = AsyncMock()
         async_context.__aenter__.return_value = mock_response

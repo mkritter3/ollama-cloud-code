@@ -24,19 +24,7 @@ from proxy.models.openai import (
 )
 
 
-# Model name translation: Claude model names -> Ollama model names
-CLAUDE_TO_OLLAMA_MODEL_MAP = {
-    # Claude Sonnet models -> Kimi K2 Thinking (most capable)
-    "claude-3-5-sonnet-20241022": "kimi-k2-thinking:cloud",
-    "claude-3-5-sonnet-20240620": "kimi-k2-thinking:cloud",
-    "claude-3-sonnet-20240229": "kimi-k2-thinking:cloud",
-    # Claude Haiku models -> Kimi K2 Thinking (fast but capable)
-    "claude-3-5-haiku-20241022": "kimi-k2-thinking:cloud",
-    "claude-haiku-4-5-20251001": "kimi-k2-thinking:cloud",  # Claude Code subagents
-    "claude-3-haiku-20240307": "kimi-k2-thinking:cloud",
-    # Claude Opus models -> Gemini 3 Pro (most powerful alternative)
-    "claude-3-opus-20240229": "gemini-3-pro-preview:latest",
-}
+
 
 
 def _translate_model_name(claude_model: str) -> str:
@@ -61,11 +49,7 @@ def _translate_model_name(claude_model: str) -> str:
         if env_model:
             return env_model
 
-        # Priority 2: Use hardcoded mapping for known Claude models
-        if claude_model in CLAUDE_TO_OLLAMA_MODEL_MAP:
-            return CLAUDE_TO_OLLAMA_MODEL_MAP[claude_model]
-
-        # Priority 3: Fallback
+        # Priority 2: Fallback
         return 'kimi-k2-thinking:cloud'
 
     # Not a Claude model, pass through
@@ -206,6 +190,9 @@ def _translate_message(msg: Message) -> list[ChatMessage]:
                 content = json.dumps(content_dicts)
             else:
                 content = json.dumps(block.content)
+
+            if block.is_error:
+                content = f"Error: {content}"
 
             result_messages.append(ChatMessage(
                 role="tool",

@@ -272,11 +272,11 @@ class OllamaCloudClient:
             logger.info(f"Rate limited: waited {wait_time:.2f}s before streaming request")
 
         # Retry logic for connection establishment
-        max_retries = 3
+        max_retries = self.max_retries
         retry_count = 0
         last_exception = None
 
-        while retry_count < max_retries:
+        while retry_count <= max_retries:
             try:
                 # Wrap stream establishment with circuit breaker
                 async def _establish_stream():

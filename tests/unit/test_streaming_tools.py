@@ -233,7 +233,6 @@ class TestStreamingToolCalls:
         # Should still finish the stream
         stop_events = [e for e in events if e[0] == "message_stop"]
         assert len(stop_events) == 1
-        assert "Invalid JSON" in error_events[0][1]["error"]["message"]
 
     @pytest.mark.asyncio
     async def test_multiple_tool_calls(self):

@@ -272,9 +272,7 @@ async def translate_stream(
             ).model_dump()
         )
 
-        # If there were errors, we don't change stop_reason in relaxed mode
-        # if has_errors:
-        #     state.finish_reason = "content_filter"
+
 
     # Map finish_reason to stop_reason
     stop_reason = _map_stop_reason(state.finish_reason)

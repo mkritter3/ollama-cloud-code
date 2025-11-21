@@ -170,6 +170,8 @@ class TestStreamingFailures:
         mock_response = Mock()
         mock_response.status_code = 200
         mock_response.aiter_lines = failing_aiter_lines
+        mock_response.__aenter__ = AsyncMock(return_value=mock_response)
+        mock_response.__aexit__ = AsyncMock(return_value=None)
 
         async_context = AsyncMock()
         async_context.__aenter__.return_value = mock_response
@@ -181,11 +183,18 @@ class TestStreamingFailures:
             stream=True,
         )
 
-        with patch.object(client.client, "stream", return_value=async_context):
-            chunks = []
-            with pytest.raises((httpx.NetworkError, OllamaCloudError)):
-                async for chunk in client.create_chat_completion_stream(request):
-                    chunks.append(chunk)
+        # Disable retries to avoid duplicate chunks from retry logic
+        original_retries = client.max_retries
+        client.max_retries = 0
+        
+        try:
+            with patch.object(client.client, "stream", return_value=async_context):
+                chunks = []
+                with pytest.raises((httpx.NetworkError, OllamaCloudError)):
+                    async for chunk in client.create_chat_completion_stream(request):
+                        chunks.append(chunk)
+        finally:
+            client.max_retries = original_retries
 
             # Should have received the first chunk before failure
             assert len(chunks) == 1
@@ -203,6 +212,8 @@ class TestStreamingFailures:
         mock_response = Mock()
         mock_response.status_code = 200
         mock_response.aiter_lines = malformed_aiter_lines
+        mock_response.__aenter__ = AsyncMock(return_value=mock_response)
+        mock_response.__aexit__ = AsyncMock(return_value=None)
 
         async_context = AsyncMock()
         async_context.__aenter__.return_value = mock_response
@@ -238,6 +249,8 @@ class TestStreamingFailures:
         mock_response = Mock()
         mock_response.status_code = 200
         mock_response.aiter_lines = stream_with_noise
+        mock_response.__aenter__ = AsyncMock(return_value=mock_response)
+        mock_response.__aexit__ = AsyncMock(return_value=None)
 
         async_context = AsyncMock()
         async_context.__aenter__.return_value = mock_response
@@ -332,6 +345,8 @@ class TestPartialResponses:
         mock_response = Mock()
         mock_response.status_code = 200
         mock_response.aiter_lines = abrupt_end_stream
+        mock_response.__aenter__ = AsyncMock(return_value=mock_response)
+        mock_response.__aexit__ = AsyncMock(return_value=None)
 
         async_context = AsyncMock()
         async_context.__aenter__.return_value = mock_response
