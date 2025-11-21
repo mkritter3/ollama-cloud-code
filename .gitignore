@@ -49,3 +49,9 @@ logs/
 # OS
 .DS_Store
 Thumbs.db
+
+# Leftover from hybrid mode exploration (removed)
+code_execution_mcp/
+web_search_mcp/
+CODE-EXECUTION-SETUP.md
+MCP-SETUP.md
