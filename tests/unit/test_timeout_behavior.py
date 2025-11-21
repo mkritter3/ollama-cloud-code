@@ -69,7 +69,8 @@ class TestReadTimeoutBehavior:
 
         mock_response = Mock()
         mock_response.status_code = 200
-        mock_response.aiter_lines = hung_stream_response
+        mock_response.aclose = AsyncMock()
+        mock_response.aiter_lines.side_effect = hung_stream_response
         mock_response.__aenter__ = AsyncMock(return_value=mock_response)
         mock_response.__aexit__ = AsyncMock(return_value=None)
 
@@ -102,6 +103,7 @@ class TestReadTimeoutBehavior:
         mock_response = Mock()
         mock_response.status_code = 200
         mock_response.aiter_lines = active_stream_response
+        mock_response.aclose = AsyncMock()
         mock_response.__aenter__ = AsyncMock(return_value=mock_response)
         mock_response.__aexit__ = AsyncMock(return_value=None)
 
@@ -133,6 +135,7 @@ class TestReadTimeoutBehavior:
         mock_response = Mock()
         mock_response.status_code = 200
         mock_response.aiter_lines = partial_then_hang
+        mock_response.aclose = AsyncMock()
         mock_response.__aenter__ = AsyncMock(return_value=mock_response)
         mock_response.__aexit__ = AsyncMock(return_value=None)
 

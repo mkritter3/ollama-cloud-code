@@ -176,6 +176,7 @@ class TestConcurrentRequests:
         mock_response = Mock()
         mock_response.status_code = 200
         mock_response.aiter_lines = mock_aiter_lines
+        mock_response.aclose = AsyncMock()
         mock_response.__aenter__ = AsyncMock(return_value=mock_response)
         mock_response.__aexit__ = AsyncMock(return_value=None)
 

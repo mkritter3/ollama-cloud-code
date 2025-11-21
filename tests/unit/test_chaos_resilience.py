@@ -170,6 +170,7 @@ class TestStreamingFailures:
         mock_response = Mock()
         mock_response.status_code = 200
         mock_response.aiter_lines = failing_aiter_lines
+        mock_response.aclose = AsyncMock()
         mock_response.__aenter__ = AsyncMock(return_value=mock_response)
         mock_response.__aexit__ = AsyncMock(return_value=None)
 
@@ -212,6 +213,7 @@ class TestStreamingFailures:
         mock_response = Mock()
         mock_response.status_code = 200
         mock_response.aiter_lines = malformed_aiter_lines
+        mock_response.aclose = AsyncMock()
         mock_response.__aenter__ = AsyncMock(return_value=mock_response)
         mock_response.__aexit__ = AsyncMock(return_value=None)
 
@@ -249,6 +251,7 @@ class TestStreamingFailures:
         mock_response = Mock()
         mock_response.status_code = 200
         mock_response.aiter_lines = stream_with_noise
+        mock_response.aclose = AsyncMock()
         mock_response.__aenter__ = AsyncMock(return_value=mock_response)
         mock_response.__aexit__ = AsyncMock(return_value=None)
 
@@ -345,6 +348,7 @@ class TestPartialResponses:
         mock_response = Mock()
         mock_response.status_code = 200
         mock_response.aiter_lines = abrupt_end_stream
+        mock_response.aclose = AsyncMock()
         mock_response.__aenter__ = AsyncMock(return_value=mock_response)
         mock_response.__aexit__ = AsyncMock(return_value=None)
 

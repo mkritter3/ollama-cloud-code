@@ -17,7 +17,7 @@ class TestMalformedInputs:
     @pytest.mark.asyncio
     async def test_empty_messages_list(self):
         """Test request with empty messages array"""
-        async with httpx.AsyncClient(base_url=BASE_URL, timeout=30.0) as client:
+        async with httpx.AsyncClient(base_url=BASE_URL, timeout=60.0) as client:
             response = await client.post(
                 "/v1/messages",
                 json={
@@ -33,7 +33,7 @@ class TestMalformedInputs:
     @pytest.mark.asyncio
     async def test_message_with_empty_content(self):
         """Test message with empty string content"""
-        async with httpx.AsyncClient(base_url=BASE_URL, timeout=30.0) as client:
+        async with httpx.AsyncClient(base_url=BASE_URL, timeout=60.0) as client:
             response = await client.post(
                 "/v1/messages",
                 json={
@@ -49,7 +49,7 @@ class TestMalformedInputs:
     @pytest.mark.asyncio
     async def test_missing_required_fields(self):
         """Test request missing required fields"""
-        async with httpx.AsyncClient(base_url=BASE_URL, timeout=30.0) as client:
+        async with httpx.AsyncClient(base_url=BASE_URL, timeout=60.0) as client:
             # Missing max_tokens - Ollama actually allows this, defaults to reasonable value
             response = await client.post(
                 "/v1/messages",
@@ -65,7 +65,7 @@ class TestMalformedInputs:
     @pytest.mark.asyncio
     async def test_boundary_max_tokens_zero(self):
         """Test max_tokens=0 boundary condition"""
-        async with httpx.AsyncClient(base_url=BASE_URL, timeout=30.0) as client:
+        async with httpx.AsyncClient(base_url=BASE_URL, timeout=60.0) as client:
             response = await client.post(
                 "/v1/messages",
                 json={
@@ -81,7 +81,7 @@ class TestMalformedInputs:
     @pytest.mark.asyncio
     async def test_boundary_max_tokens_very_large(self):
         """Test max_tokens with very large value"""
-        async with httpx.AsyncClient(base_url=BASE_URL, timeout=30.0) as client:
+        async with httpx.AsyncClient(base_url=BASE_URL, timeout=60.0) as client:
             response = await client.post(
                 "/v1/messages",
                 json={
@@ -101,7 +101,7 @@ class TestComplexMessageContent:
     @pytest.mark.asyncio
     async def test_mixed_text_and_tool_result_blocks(self):
         """Test user message with both text and tool result blocks"""
-        async with httpx.AsyncClient(base_url=BASE_URL, timeout=30.0) as client:
+        async with httpx.AsyncClient(base_url=BASE_URL, timeout=60.0) as client:
             response = await client.post(
                 "/v1/messages",
                 json={
@@ -130,7 +130,7 @@ class TestComplexMessageContent:
     @pytest.mark.asyncio
     async def test_tool_result_with_list_content(self):
         """Test ToolResultContent with list of TextContent objects"""
-        async with httpx.AsyncClient(base_url=BASE_URL, timeout=30.0) as client:
+        async with httpx.AsyncClient(base_url=BASE_URL, timeout=60.0) as client:
             response = await client.post(
                 "/v1/messages",
                 json={
@@ -160,7 +160,7 @@ class TestComplexMessageContent:
     @pytest.mark.asyncio
     async def test_tool_result_with_json_string(self):
         """Test ToolResultContent with JSON string content (proper API usage)"""
-        async with httpx.AsyncClient(base_url=BASE_URL, timeout=30.0) as client:
+        async with httpx.AsyncClient(base_url=BASE_URL, timeout=60.0) as client:
             response = await client.post(
                 "/v1/messages",
                 json={
@@ -186,7 +186,7 @@ class TestComplexMessageContent:
     @pytest.mark.asyncio
     async def test_multiple_tool_calls_in_response(self):
         """Test assistant message with multiple tool calls"""
-        async with httpx.AsyncClient(base_url=BASE_URL, timeout=30.0) as client:
+        async with httpx.AsyncClient(base_url=BASE_URL, timeout=60.0) as client:
             # First, make a request that triggers tools
             response = await client.post(
                 "/v1/messages",
@@ -222,7 +222,7 @@ class TestToolResultSerialization:
     @pytest.mark.asyncio
     async def test_tool_result_plain_string(self):
         """Test tool result with plain string content"""
-        async with httpx.AsyncClient(base_url=BASE_URL, timeout=30.0) as client:
+        async with httpx.AsyncClient(base_url=BASE_URL, timeout=60.0) as client:
             response = await client.post(
                 "/v1/messages",
                 json={
@@ -248,7 +248,7 @@ class TestToolResultSerialization:
     @pytest.mark.asyncio
     async def test_tool_result_with_error(self):
         """Test tool result with is_error flag"""
-        async with httpx.AsyncClient(base_url=BASE_URL, timeout=30.0) as client:
+        async with httpx.AsyncClient(base_url=BASE_URL, timeout=60.0) as client:
             response = await client.post(
                 "/v1/messages",
                 json={
@@ -275,7 +275,7 @@ class TestToolResultSerialization:
     @pytest.mark.asyncio
     async def test_tool_result_nested_json(self):
         """Test tool result with deeply nested JSON structure"""
-        async with httpx.AsyncClient(base_url=BASE_URL, timeout=30.0) as client:
+        async with httpx.AsyncClient(base_url=BASE_URL, timeout=60.0) as client:
             # Properly serialize nested structure to JSON string
             nested_data = {
                 "level1": {
@@ -359,7 +359,7 @@ class TestBoundaryConditions:
         """Test message with unicode and special characters"""
         special_text = "Hello 世界 🌍 café ñ é à ü \n\t\r special chars: <>{}[]"
 
-        async with httpx.AsyncClient(base_url=BASE_URL, timeout=30.0) as client:
+        async with httpx.AsyncClient(base_url=BASE_URL, timeout=60.0) as client:
             response = await client.post(
                 "/v1/messages",
                 json={

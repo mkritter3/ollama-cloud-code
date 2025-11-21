@@ -290,7 +290,8 @@ class OllamaCloudClient:
                 response = await self.circuit_breaker.call_async(_establish_stream)
 
                 # Stream established successfully - now yield chunks
-                async with response:
+                # Stream established successfully - now yield chunks
+                try:
                     # Handle rate limiting
                     if response.status_code == 429:
                         retry_after = response.headers.get("Retry-After", "60")
@@ -334,8 +335,11 @@ class OllamaCloudClient:
                                 logger.warning(f"Failed to parse chunk JSON: {e}")
                                 continue
 
-                # Successfully established stream and yielded all chunks
-                return  # Exit retry loop on success
+                    # Successfully established stream and yielded all chunks
+                    return  # Exit retry loop on success
+
+                finally:
+                    await response.aclose()
 
             except (OllamaCloudRateLimitError, OllamaCloudError):
                 # Don't retry rate limits or API errors
