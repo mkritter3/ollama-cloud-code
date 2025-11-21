@@ -1,6 +1,6 @@
 ---
-name: pr-validate
-description: "L9 Engineering PR validation orchestrator with intelligent analysis, automated review, and merge confidence scoring"
+name: review-pr
+description: "Pull request validation and review assistant"
 argument-hint: "[pr-number] [--auto-fix] [--strict] [--require-approval] [--block-on-critical]"
 frontmatter:
   model: claude-opus-4-1-20250805

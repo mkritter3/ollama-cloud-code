@@ -1,6 +1,6 @@
 ---
-name: repo-health
-description: "L9 Engineering repository health analyzer with comprehensive metrics, technical debt tracking, and actionable improvement roadmap"
+name: health
+description: "Repository health analyzer with metrics and improvement suggestions"
 argument-hint: "[--full] [--json] [--threshold <score>] [--auto-fix] [--report-only]"
 frontmatter:
   model: claude-opus-4-1-20250805
