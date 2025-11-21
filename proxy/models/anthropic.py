@@ -16,10 +16,18 @@ class ToolInputSchema(BaseModel):
 
 
 class Tool(BaseModel):
-    """Tool definition for function calling"""
+    """Tool definition for function calling
+
+    Supports both:
+    - Standard Anthropic tools (description + input_schema required)
+    - Native Claude tools (type field, like web_search_20250305)
+    """
     name: str
-    description: str
-    input_schema: ToolInputSchema
+    description: Optional[str] = None
+    input_schema: Optional[ToolInputSchema] = None
+    # Native Claude tool fields
+    type: Optional[str] = None  # e.g., "web_search_20250305"
+    max_uses: Optional[int] = None
 
 
 class CacheControl(BaseModel):
