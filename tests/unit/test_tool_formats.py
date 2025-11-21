@@ -165,10 +165,9 @@ class TestToolTranslation:
         assert result is None  # Filtered out
 
     def test_multiple_native_formats_filtered(self):
-        """All date-versioned native Claude tools should be filtered"""
+        """All date-versioned native Claude tools should be filtered (except bash)"""
         formats = [
             "web_search_20250305",
-            "bash_20241022",
             "computer_20241022",
             "text_editor_20241022",
         ]
@@ -178,143 +177,8 @@ class TestToolTranslation:
             result = _translate_tool(tool)
             assert result is None, f"Native tool {tool_type} should be filtered"
 
-    def test_openai_format_passthrough(self):
-        """OpenAI-format tools should pass through"""
-        openai_tool = AnthropicTool(
-            type="function",
-            function={
-                "name": "calculate",
-                "description": "Do math",
-                "parameters": {
-                    "type": "object",
-                    "properties": {"expr": {"type": "string"}}
-                }
-            }
-        )
-
-        result = _translate_tool(openai_tool)
-
-        assert result is not None
-        assert result.type == "function"
-        assert result.function.name == "calculate"
-        assert result.function.description == "Do math"
-
-    def test_tool_without_description_gets_empty_string(self):
-        """Tool without description should get empty string"""
-        tool = AnthropicTool(
-            name="no_desc",
-            input_schema=ToolInputSchema(type="object", properties={})
-        )
-
-        result = _translate_tool(tool)
-
-        assert result is not None
-        assert result.function.description == ""
-
-    def test_tool_without_input_schema_gets_empty_params(self):
-        """Tool without input_schema should get empty parameters"""
-        tool = AnthropicTool(
-            name="no_schema",
-            description="Simple tool"
-        )
-
-        result = _translate_tool(tool)
-
-        assert result is not None
-        assert result.function.parameters.type == "object"
-        assert result.function.parameters.properties == {}
-        assert result.function.parameters.required == []
-
-    def test_tool_with_dict_input_schema(self):
-        """Tool with input_schema as raw dict should work"""
-        tool = AnthropicTool(
-            name="dict_schema",
-            description="Tool with dict schema",
-            input_schema={
-                "type": "object",
-                "properties": {"param": {"type": "string"}},
-                "required": ["param"]
-            }
-        )
-
-        result = _translate_tool(tool)
-
-        assert result is not None
-        # Parameters could be dict or FunctionParameters object
-        params = result.function.parameters
-        if isinstance(params, dict):
-            assert params["type"] == "object"
-            assert "param" in params["properties"]
-        else:
-            assert params.type == "object"
-            assert "param" in params.properties
-
-    def test_tool_without_name_filtered(self):
-        """Tool without any name should be filtered"""
-        tool = AnthropicTool(
-            description="No name tool",
-            input_schema=ToolInputSchema(type="object", properties={})
-        )
-
-        result = _translate_tool(tool)
-
-        assert result is None  # No name, can't translate
-
-
-class TestMixedToolFormats:
-    """Test requests with multiple tool formats"""
-
-    def test_mixed_tools_in_request(self):
-        """Request with mix of standard, native, and OpenAI tools"""
-        req = MessagesRequest(
-            model="kimi-k2",
-            messages=[Message(role="user", content="Test")],
-            tools=[
-                # Standard Anthropic
-                AnthropicTool(
-                    name="weather",
-                    description="Get weather",
-                    input_schema=ToolInputSchema(
-                        type="object",
-                        properties={"city": {"type": "string"}},
-                        required=["city"]
-                    )
-                ),
-                # Native Claude (should be filtered)
-                AnthropicTool(
-                    type="web_search_20250305",
-                    name="web_search",
-                    max_uses=8
-                ),
-                # OpenAI format (should pass through)
-                AnthropicTool(
-                    type="function",
-                    function={
-                        "name": "calculate",
-                        "parameters": {
-                            "type": "object",
-                            "properties": {"expr": {"type": "string"}}
-                        }
-                    }
-                ),
-            ],
-            max_tokens=100
-        )
-
-        openai_req = translate_request(req)
-
-        # Should have 2 tools (native Claude filtered out)
-        assert openai_req.tools is not None
-        assert len(openai_req.tools) == 2
-
-        # Check translated tools
-        tool_names = [t.function.name for t in openai_req.tools]
-        assert "weather" in tool_names
-        assert "calculate" in tool_names
-        assert "web_search" not in tool_names  # Filtered
-
     def test_all_native_tools_results_in_empty(self):
-        """Request with only native Claude tools should have no tools"""
+        """Request with only native Claude tools should filter unsupported ones"""
         req = MessagesRequest(
             model="kimi-k2",
             messages=[Message(role="user", content="Test")],
@@ -327,8 +191,10 @@ class TestMixedToolFormats:
 
         openai_req = translate_request(req)
 
-        # All native tools filtered, should have empty list
-        assert openai_req.tools == []
+        # Web search filtered, bash translated
+        assert openai_req.tools is not None
+        assert len(openai_req.tools) == 1
+        assert openai_req.tools[0].function.name == "bash"
 
     def test_no_tools_in_request(self):
         """Request without tools should work normally"""

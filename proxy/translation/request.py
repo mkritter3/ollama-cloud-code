@@ -254,6 +254,22 @@ def _translate_tool(anthropic_tool: AnthropicTool) -> OpenAITool | None:
 
     # Native Claude tools (date-versioned types) are for Claude itself, not downstream
     if anthropic_tool.type and "_202" in str(anthropic_tool.type):
+        # Special handling for bash: translate to standard function tool
+        if "bash" in str(anthropic_tool.type):
+            logger.info(f"Translating native bash tool: {anthropic_tool.type} -> bash")
+            return OpenAITool(
+                type="function",
+                function=Function(
+                    name="bash",
+                    description="Run a bash command",
+                    parameters=FunctionParameters(
+                        type="object",
+                        properties={"command": {"type": "string"}},
+                        required=["command"]
+                    )
+                )
+            )
+
         logger.info(f"Filtering native Claude tool: {anthropic_tool.type}")
         return None
 
